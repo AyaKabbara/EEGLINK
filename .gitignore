@@ -1,0 +1,21 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# MATLAB temporary/autosave files
+*.asv
+*.m~
+*.autosave
+
+# Generated / local session data
+*.log
+*.tmp
+*.bak
+
+# Large local datasets / results
+results/
+output/
+outputs/
+
+# Local dependency paths should not be committed
+pathdef.m

@@ -1,5 +1,8 @@
 function go_view_brainnetviewer_graphGA(C,label_id,scout_labels,scout_mni,Surfmatrix,sphereWidths)
 
+% R2026a: redraw into a clean axes; prevents graphics accumulation and lag.
+try, cla(gca,'reset'); catch, end
+
 %C: connectivity matrix (dim:nROI*nROI)
 %meth: 'thresh_abs' (if threshold on absolute value) or 'thresh_conn' (if threshold on connectivity density: proportional)
 %thresh: threshold value: example if thresh=0.9: display all connectivities that have values above 0.9*max (if thresh_abs) / display the top 'floor((1-0.9)*(nROI*(nROI-1)/2))' connectivities (if thresh_conn)
@@ -83,7 +86,7 @@ mnipos_labels=mnipos(index_labels,:);
 surface_bnv_tri=Surfmatrix.tri{1,2};
 surface_bnv_coord=Surfmatrix.coord{1,2};
 Brain=trisurf(surface_bnv_tri,surface_bnv_coord(:,1),surface_bnv_coord(:,2),surface_bnv_coord(:,3),'EdgeColor','none');
-whitebg(gcf,[1 1 1]);
+try, set(ancestor(gca,'figure'),'Color',[1 1 1],'InvertHardcopy','off'); catch, end
 set(gcf,'Color',[1 1 1],'InvertHardcopy','off');
 eval(['material ','dull',';'])
 eval(['shading ','interp',';'])
@@ -151,7 +154,7 @@ value_edge=value_edge';
 
 % Plot Spheres
 for ii = 1:length(scout_mni.centroids);
-    [x y z] = sphere(50);
+    [x y z] = sphere(12);
 %     sw = sphereWidths(ii);
     sw=sphereWidths_new(ii).*0.8;
     surf(sw*x+scout_mni.centroids(ii,1)*1000,sw*y+scout_mni.centroids(ii,2)*1000,sw*z+scout_mni.centroids(ii,3)*1000,'edgecolor','none','facecolor','k','facealpha',1);

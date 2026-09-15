@@ -46,6 +46,9 @@ end
 
 % --- Executes just before preprocess_many_subjects is made visible.
 function preprocess_many_subjects_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
+eeglink_apply_modern_style(hObject);
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
@@ -69,7 +72,7 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
+            set(field,'FontUnits','points');
 
         catch
         end
@@ -77,16 +80,15 @@ fn = fieldnames(handles);
     
   % Update handles structure
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
 
 global subjectsParent;
 subjectsParent=varargin{1};
 
 
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes1);
-imshow(YourImage)
+try, set(handles.axes1,'Visible','off'); catch, end
 % Make the GUI modal
-set(handles.figure1,'WindowStyle','modal')
+set(handles.figure1,'WindowStyle','normal')
 set(handles.figure1, 'Name', 'Reconstruct sources for multiple subjects');
 
 global allsubjects;

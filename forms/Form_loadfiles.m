@@ -45,6 +45,9 @@ end
 
 % --- Executes just before Form_loadfiles is made visible.
 function Form_loadfiles_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
+eeglink_apply_modern_style(hObject);
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
@@ -65,52 +68,38 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
-
+            set(field,'FontUnits','points');
         catch
         end
     end
 % Update handles structure
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
+try, eeglink_layout_import_form(hObject); catch, end
 
 global node_in;
 node_in = varargin{1};
 
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes1);
-imshow(YourImage)
+try, set(handles.axes1,'Visible','off'); catch, end
 % Make the GUI modal
-set(handles.figure1,'WindowStyle','modal')
+set(handles.figure1,'WindowStyle','normal')
 set(handles.figure1, 'Name', 'Import EEG');
 
-% % clear edit text when the user press the mouse
-jEditbox = findjobj(handles.channels_edit);
-set(jEditbox, 'MousePressedCallback',@ClearFunction);
-jEditbox1 = findjobj(handles.eegfile_edit);
-set(jEditbox1, 'MousePressedCallback',@ClearFunction);
-jEditbox2 = findjobj(handles.samplingrate_edit);
-set(jEditbox2, 'MousePressedCallback',@ClearFunction);
-
-% Callback function definition
-% UIWAIT makes Form_New wait for user response (see UIRESUME)
-uiwait(handles.figure1);
-
-% jb = javax.swing.JButton;
-% jbh = handle(jb,'CallbackProperties');
-function ClearFunction(jEditbox, eventData)
-    % The following comments refer to the case of Alt-Shift-b
-    name=jEditbox.getText;
-    if(strcmp(name,'EEG file'))
-    jEditbox.setText('');
+% R2026a: use empty edit fields plus tooltips instead of placeholder text
+% stored in String.  This prevents users having to manually erase labels.
+try
+    pairs = {handles.eegfile_edit,'EEG file'; ...
+             handles.samplingrate_edit,'Sampling rate'; ...
+             handles.channels_edit,'Channels file'};
+    for kk = 1:size(pairs,1)
+        if strcmp(strtrim(get(pairs{kk,1},'String')),pairs{kk,2})
+            set(pairs{kk,1},'String','');
+        end
+        set(pairs{kk,1},'TooltipString',pairs{kk,2}, ...
+            'FontUnits','points','FontSize',9);
     end
-        if(strcmp(name,'Sampling rate'))
-    jEditbox.setText('');
-    end
-    if(strcmp(name,'Channels file'))
-    jEditbox.setText('');
-    end
-
-    % (now decide what to do with this key-press...)
+catch
+end
 
 % UIWAIT makes Form_loadfiles wait for user response (see UIRESUME)
 % uiwait(handles.figure1);
@@ -192,7 +181,7 @@ try
     if(create)
     % % Add EEG in tree
     parent = node_in;
-    childNode = uitreenode('v0','dummy', 'EEG', [], 0);
+    childNode = eeglink_legacy_treenode('dummy', 'EEG', [], 0);
     [I] = imread('Icons/javaImage_eeg.png');
     javaImage_eeg = im2java(I);
 

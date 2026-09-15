@@ -46,6 +46,9 @@ end
 
 % --- Executes just before dyn_SL1 is made visible.
 function dyn_SL1_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
+eeglink_apply_modern_style(hObject);
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
@@ -64,22 +67,20 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
+            set(field,'FontUnits','points');
 
         catch
         end
     end
 % Update handles structure
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
 
-set(handles.figure1,'WindowStyle','modal')
+set(handles.figure1,'WindowStyle','normal')
 set(handles.figure1, 'Name', 'Dynamic analysis - select subject');
   movegui(handles.figure1,'center')  
 
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes1);
-imshow(YourImage)
-
+try, set(handles.axes1,'Visible','off'); catch, end
 % % get subject names
 global allsubjects;
 global alleegs_src_conn;

@@ -45,6 +45,9 @@ end
 
 % --- Executes just before FORM_INVERSEMETHOD is made visible.
 function FORM_INVERSEMETHOD_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
+eeglink_apply_modern_style(hObject);
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
@@ -65,13 +68,14 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
+            set(field,'FontUnits','points');
 
         catch
         end
     end
 % Update handles structure
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
 
 global EEG_in;
 EEG_in = varargin{1};
@@ -127,16 +131,16 @@ set(hObject, 'Position', FigPos);
 set(hObject, 'Units', OldUnits);
 
 % 
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes1);
-imshow(YourImage)
+% Logo intentionally omitted in the compact R2026a dialog.
+try, eeglink_layout_inverse_form(hObject); catch, end
 % Make the GUI modal
-set(handles.figure1,'WindowStyle','modal')
+set(handles.figure1,'WindowStyle','normal')
 set(handles.figure1, 'Name', 'Compute sources');
 
 
 % Callback function definition
 % UIWAIT makes Form_New wait for user response (see UIRESUME)
+try, set(handles.figure1,'Visible','on'); drawnow; catch, end
 uiwait(handles.figure1);
 
 % jb = javax.swing.JButton;
@@ -161,6 +165,11 @@ function varargout = FORM_INVERSEMETHOD_OutputFcn(hObject, eventdata, handles)
 
 % --- Executes on button press in push_go.
 function push_go_Callback(hObject, eventdata, handles)
+[srcOK,srcMsg]=eeglink_check_source_dependencies(true);
+if ~srcOK
+    msgbox(srcMsg,'EEGLINK Source Reconstruction','error');
+    return
+end
 % hObject    handle to push_go (see GCBO)
 % eventdata  reserved - to be defined in a future version of MATLAB
 % handles    structure with handles and user data (see GUIDATA)
@@ -187,10 +196,11 @@ global IndSegments;
 global isPreprocessed;
 global mult_subj;
 
-default_head='data/Inverse/tess_head.mat';
-default_cortex='data/Inverse/tess_cortex_pial_low.mat';
-default_outer='data/Inverse/tess_outerskull.mat';
-default_inner='data/Inverse/tess_innerskull.mat';
+rootDir=getappdata(0,'EEGLINK_ROOT'); if isempty(rootDir), rootDir=fileparts(fileparts(mfilename('fullpath'))); end
+default_head=fullfile(rootDir,'data','Inverse','tess_head.mat');
+default_cortex=fullfile(rootDir,'data','Inverse','tess_cortex_pial_low.mat');
+default_outer=fullfile(rootDir,'data','Inverse','tess_outerskull.mat');
+default_inner=fullfile(rootDir,'data','Inverse','tess_innerskull.mat');
 
 % subjIndex_in=find(strcmp(allsubjects.names, subjectname));
 try
@@ -210,7 +220,7 @@ ok=1;
         
 atlas=get(handles.pop_atlas,'Value');
 
-ext=get(handles.pop_scoutfunction,'Value')
+ext=get(handles.pop_scoutfunction,'Value');
 switch ext
     case 1
         ScoutFunction='mean';
@@ -237,26 +247,12 @@ if(get(handles.rd_default,'Value'))
     
 else
    if(get(handles.rd_fs,'Value'))
-       selpath = uigetdir(matlabroot,'Import freesurfer folder');
-
-       if(isempty(selpath))
-           msgbox('No freesurfer folder is selected');
-           ok=0;
-       else
-           
-           [FileHead,FileInner,FileOuter,FileCortex]=import_anatomy_fs_AK(selpath, [], 0,[]);
-           if(strcmp(FileInner,''))||(strcmp(FileInner,''))||(strcmp(FileOuter,''))||(strcmp(FileCortex,''))
-               ok=0;
-              msgbox('A problem is detected when loading the freesurfer folder');
-
-           else
-               ok=1;
-           end
-       end
+       msgbox(['The old FreeSurfer import depended on Brainstorm internals and is disabled in Pass 24. ' ...
+               'Please use the template anatomy for the current FieldTrip workflow.'], ...
+               'EEGLINK Source Reconstruction','warn');
+       ok=0;
    end
-  
 end
-
 if(ok)
 if(multiple==0)
 try
@@ -313,7 +309,7 @@ if(strcmp(nodeName,'EEG'))
   
     if(create)
 
-        childNode = uitreenode('v0','dummy', 'Reconstructed EEG', [], 0);
+        childNode = eeglink_legacy_treenode('dummy', 'Reconstructed EEG', [], 0);
         [I] = imread('Icons/javaImage_eeg.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -341,7 +337,7 @@ if(strcmp(nodeName,'EEG'))
     alleegs_preprocessed_src{subjIndex_in}=Sc_timeseries;
 
     if(create)
-        childNode = uitreenode('v0','dummy', 'Reconstructed Preprocessed EEG', [], 0);
+        childNode = eeglink_legacy_treenode('dummy', 'Reconstructed Preprocessed EEG', [], 0);
         [I] = imread('Icons/javaImage_eeg.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -368,7 +364,7 @@ if(strcmp(nodeName,'EEG'))
 allepochs_src{subjIndex_in,number}=Sc_timeseries;
   
     if(create)
-        childNode = uitreenode('v0','dummy', ['Reconstructed Epoch_' num2str(number)], [], 0);
+        childNode = eeglink_legacy_treenode('dummy', ['Reconstructed Epoch_' num2str(number)], [], 0);
         [I] = imread('Icons/javaImage_eeg.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -397,7 +393,7 @@ allepochs_src{subjIndex_in,number}=Sc_timeseries;
  allepochs_preprocessed_src{subjIndex_in,number}=Sc_timeseries;
    
     if(create)
-        childNode = uitreenode('v0','dummy', ['Reconstructed Preprocessed Epoch_' num2str(number)], [], 0);
+        childNode = eeglink_legacy_treenode('dummy', ['Reconstructed Preprocessed Epoch_' num2str(number)], [], 0);
         [I] = imread('Icons/javaImage_eeg.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -471,7 +467,7 @@ if(isPre)
      allepochs_preprocessed_src{si,Indice}=Sc_timeseries;
      
      if(empty)
-    childNode = uitreenode('v0','dummy', ['Reconstructed Preprocessed Epoch_' num2str(Indice)], [], 0);
+    childNode = eeglink_legacy_treenode('dummy', ['Reconstructed Preprocessed Epoch_' num2str(Indice)], [], 0);
     [I] = imread('Icons/javaImage_eeg.png');
     javaImage_eeg = im2java(I);
     childNode.setIcon(javaImage_eeg);
@@ -532,7 +528,7 @@ else
      allepochs_src{si,Indice}=Sc_timeseries;
      
      if(empty)
-    childNode = uitreenode('v0','dummy', ['Reconstructed Epoch_' num2str(Indice)], [], 0);
+    childNode = eeglink_legacy_treenode('dummy', ['Reconstructed Epoch_' num2str(Indice)], [], 0);
     [I] = imread('Icons/javaImage_eeg.png');
     javaImage_eeg = im2java(I);
     childNode.setIcon(javaImage_eeg);
@@ -582,6 +578,7 @@ end
 end
 end
 
+try, eeglink_source_progress('clear',0,''); catch, end
 closereq;       %Close the actual GUI
 end
 

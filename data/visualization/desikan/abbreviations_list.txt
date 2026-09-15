@@ -1,0 +1,69 @@
+	
+'bankssts L'	BSTS L
+'bankssts R'	BSTS R
+'caudalanter	cACC L
+'caudalanter	cACC R
+'caudalmiddl	cMFG L
+'caudalmiddl	cMFG R
+'cuneus L'	CUN L
+'cuneus R'	CUN R
+'entorhinal 	ENT L
+'entorhinal 	ENT R
+'frontalpole	FP L
+'frontalpole	FP R
+'fusiform L'	FUS L
+'fusiform R'	FUS R
+'inferiorpar	IPL L
+'inferiorpar	IPL R
+'inferiortem	ITG L
+'inferiortem	ITG R
+'insula L'	INS L
+'insula R'	INS R
+'isthmuscing	iCC L
+'isthmuscing	iCC R
+'lateralocci	LOG L
+'lateralocci	LOG R
+'lateralorbi	LOF L
+'lateralorbi	LOF R
+'lingual L'	LING L
+'lingual R'	LING R
+'medialorbit	MOF L
+'medialorbit	MOF R
+'middletempo	MTG L
+'middletempo	MTG R
+'paracentral	paraC L
+'paracentral	paraC R
+'parahippoca	paraH L
+'parahippoca	paraH R
+'parsopercul	pOPER L
+'parsopercul	pOPER R
+'parsorbital	pORB L
+'parsorbital	pORB R
+'parstriangu	pTRI L
+'parstriangu	pTRI R
+'pericalcari	periCAL L
+'pericalcari	periCAL R
+'postcentral	postC L
+'postcentral	postC R
+'posteriorci	PCC L
+'posteriorci	PCC R
+'precentral 	preC L
+'precentral 	preC R
+'precuneus L	PCUN L
+'precuneus R	PCUN R
+'rostralante	rACC L
+'rostralante	rACC R
+'rostralmidd	rMFG L
+'rostralmidd	rMFG R
+'superiorfro	sFG L
+'superiorfro	sFG R
+'superiorpar	SPL L
+'superiorpar	SPL R
+'superiortem	STG L
+'superiortem	STG R
+'supramargin	SMAR L
+'supramargin	SMAR R
+'temporalpol	TP L
+'temporalpol	TP R
+'transverset	TT L
+'transverset	TT R

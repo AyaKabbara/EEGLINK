@@ -45,6 +45,9 @@ end
 
 % --- Executes just before Form_DA_GA is made visible.
 function Form_DA_GA_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
+eeglink_apply_modern_style(hObject);
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
@@ -65,19 +68,18 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
+            set(field,'FontUnits','points');
 
         catch
         end
     end
 % Update handles structure
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
 
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes2);
-imshow(YourImage)
+try, set(handles.axes2,'Visible','off'); catch, end
 % Make the GUI modal
-set(handles.figure1,'WindowStyle','modal')
+set(handles.figure1,'WindowStyle','normal')
 set(handles.figure1, 'Name', 'Group analysis');
 
 % % the inout should be the subject index
@@ -160,6 +162,7 @@ set(handles.list_G2,'String',{});
 
 % Callback function definition
 % UIWAIT makes Form_New wait for user response (see UIRESUME)
+try, set(handles.figure1,'Visible','on'); drawnow; catch, end
 uiwait(handles.figure1);
 
 % jb = javax.swing.JButton;

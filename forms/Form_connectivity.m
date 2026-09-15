@@ -45,6 +45,9 @@ end
 
 % --- Executes just before Form_loadfiles is made visible.
 function Form_loadfiles_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
+eeglink_apply_modern_style(hObject);
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
@@ -65,13 +68,14 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
+            set(field,'FontUnits','points');
 
         catch
         end
     end
 % Update handles structure
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
 
 global node_in;
 node_in = varargin{3};
@@ -98,11 +102,9 @@ else
 end
 
 
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes1);
-imshow(YourImage)
+try, set(handles.axes1,'Visible','off'); catch, end
 % Make the GUI modal
-set(handles.figure1,'WindowStyle','modal')
+set(handles.figure1,'WindowStyle','normal')
 set(handles.figure1, 'Name', 'Compute connectivity');
 
 set(handles.minfreq_edit,'Visible','off')
@@ -112,8 +114,11 @@ set(handles.text13,'Visible','off')
 set(handles.overlap_edit,'Visible','off')
 set(handles.text14,'Visible','off')
 
+try, eeglink_layout_connectivity_form(handles.figure1); catch ME, warning('EEGLINK:ConnectivityLayout','%s',ME.message); end
+
 % Callback function definition
 % UIWAIT makes Form_New wait for user response (see UIRESUME)
+try, set(handles.figure1,'Visible','on'); drawnow; catch, end
 uiwait(handles.figure1);
 
 % jb = javax.swing.JButton;
@@ -2760,7 +2765,7 @@ end
 % % create node
 if(create==1)
 node_toadd=node_in;
-childNode = uitreenode('v0','dummy', 'Connectivity', [], 0);
+childNode = eeglink_legacy_treenode('dummy', 'Connectivity', [], 0);
 [I] = imread('Icons/connectivity_icon.png');
 javaImage_eeg = im2java(I);
 childNode.setIcon(javaImage_eeg);
@@ -2773,7 +2778,7 @@ conparentnode=childNode;
 
 if(creastatic)
     statMat=connectivity.static;
-    childNode = uitreenode('v0','dummy', 'Static', [], 0);
+    childNode = eeglink_legacy_treenode('dummy', 'Static', [], 0);
 [I] = imread('Icons/static_icon.png');
     javaImage_eeg = im2java(I);
     childNode.setIcon(javaImage_eeg);
@@ -2785,7 +2790,7 @@ if(creastatic)
     statparentnode=childNode;
     
     if(createstatic.delta)
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -2800,7 +2805,7 @@ if(creastatic)
     end
     
     if(createstatic.theta)
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -2813,7 +2818,7 @@ if(creastatic)
     
     end
 if(createstatic.alpha)
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -2826,7 +2831,7 @@ if(createstatic.alpha)
     
 end
 if(createstatic.beta)
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -2839,7 +2844,7 @@ if(createstatic.beta)
     
 end
 if(createstatic.gamma)
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -2852,7 +2857,7 @@ if(createstatic.gamma)
     
 end
 if(createstatic.bb)
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -2865,7 +2870,7 @@ if(createstatic.bb)
     
 end
 if(createstatic.custom)
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -2892,7 +2897,7 @@ else
             continue;
         end
     end
-    childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+    childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -2918,7 +2923,7 @@ else
             continue;
         end
     end  
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -2942,7 +2947,7 @@ if(createstatic.alpha)
             continue;
         end
     end  
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -2967,7 +2972,7 @@ if(createstatic.beta)
         end
     end  
     
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -2992,7 +2997,7 @@ if(createstatic.gamma)
             continue;
         end
     end  
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3017,7 +3022,7 @@ if(createstatic.bb)
         end
     end  
     
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3042,7 +3047,7 @@ if(createstatic.custom)
         end
     end  
     
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3059,7 +3064,7 @@ end
 
 if(creadynamic)
     statMat=connectivity.dynamic;
-    childNode = uitreenode('v0','dummy', 'Dynamic', [], 0);
+    childNode = eeglink_legacy_treenode('dummy', 'Dynamic', [], 0);
 [I] = imread('Icons/dynamic_icon.png');
     javaImage_eeg = im2java(I);
     childNode.setIcon(javaImage_eeg);
@@ -3071,7 +3076,7 @@ if(creadynamic)
     statparentnode=childNode;
     
     if(createdynamic.delta)
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3086,7 +3091,7 @@ if(creadynamic)
     end
     
     if(createdynamic.theta)
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3099,7 +3104,7 @@ if(creadynamic)
     
     end
 if(createdynamic.alpha)
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3112,7 +3117,7 @@ if(createdynamic.alpha)
     
 end
 if(createdynamic.beta)
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3125,7 +3130,7 @@ if(createdynamic.beta)
     
 end
 if(createdynamic.gamma)
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3138,7 +3143,7 @@ if(createdynamic.gamma)
     
 end
 if(createdynamic.bb)
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3151,7 +3156,7 @@ if(createdynamic.bb)
     
 end
 if(createdynamic.custom)
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3180,7 +3185,7 @@ else
         end
     end         
         
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3206,7 +3211,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3230,7 +3235,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3254,7 +3259,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3278,7 +3283,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3302,7 +3307,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3326,7 +3331,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3348,7 +3353,7 @@ else
 if(creastatic)
 conparentnode=node_in.getNextNode;
     statMat=connectivity.static;
-    childNode = uitreenode('v0','dummy', 'Static', [], 0);
+    childNode = eeglink_legacy_treenode('dummy', 'Static', [], 0);
 [I] = imread('Icons/static_icon.png');
     javaImage_eeg = im2java(I);
     childNode.setIcon(javaImage_eeg);
@@ -3360,7 +3365,7 @@ conparentnode=node_in.getNextNode;
     statparentnode=childNode;
     
     if(createstatic.delta)
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3375,7 +3380,7 @@ conparentnode=node_in.getNextNode;
     end
     
     if(createstatic.theta)
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3388,7 +3393,7 @@ conparentnode=node_in.getNextNode;
     
     end
 if(createstatic.alpha)
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3401,7 +3406,7 @@ if(createstatic.alpha)
     
 end
 if(createstatic.beta)
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3414,7 +3419,7 @@ if(createstatic.beta)
     
 end
 if(createstatic.gamma)
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3427,7 +3432,7 @@ if(createstatic.gamma)
     
 end
 if(createstatic.bb)
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3440,7 +3445,7 @@ if(createstatic.bb)
     
 end
 if(createstatic.custom)
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3459,7 +3464,7 @@ conparentnode=node_in.getNextNode;
 
     if(createstatic.delta)
         statparentnode=conparentnode.getNextNode;
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3476,7 +3481,7 @@ conparentnode=node_in.getNextNode;
     if(createstatic.theta)
                 statparentnode=conparentnode.getNextNode;
 
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3491,7 +3496,7 @@ conparentnode=node_in.getNextNode;
 if(createstatic.alpha)
             statparentnode=conparentnode.getNextNode;
 
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3506,7 +3511,7 @@ end
 if(createstatic.beta)
             statparentnode=conparentnode.getNextNode;
 
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3521,7 +3526,7 @@ end
 if(createstatic.gamma)
                 statparentnode=conparentnode.getNextNode;
 
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3536,7 +3541,7 @@ end
 if(createstatic.bb)
             statparentnode=conparentnode.getNextNode;
 
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3551,7 +3556,7 @@ end
 if(createstatic.custom)
             statparentnode=conparentnode.getNextNode;
 
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3570,7 +3575,7 @@ if(creadynamic)
     conparentnode=node_in.getNextNode;
 
     statMat=connectivity.dynamic;
-    childNode = uitreenode('v0','dummy', 'Dynamic', [], 0);
+    childNode = eeglink_legacy_treenode('dummy', 'Dynamic', [], 0);
 [I] = imread('Icons/dynamic_icon.png');
     javaImage_eeg = im2java(I);
     childNode.setIcon(javaImage_eeg);
@@ -3582,7 +3587,7 @@ if(creadynamic)
     statparentnode=childNode;
     
     if(createdynamic.delta)
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3597,7 +3602,7 @@ if(creadynamic)
     end
     
     if(createdynamic.theta)
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3610,7 +3615,7 @@ if(creadynamic)
     
     end
 if(createdynamic.alpha)
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3623,7 +3628,7 @@ if(createdynamic.alpha)
     
 end
 if(createdynamic.beta)
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3636,7 +3641,7 @@ if(createdynamic.beta)
     
 end
 if(createdynamic.gamma)
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3649,7 +3654,7 @@ if(createdynamic.gamma)
     
 end
 if(createdynamic.bb)
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3662,7 +3667,7 @@ if(createdynamic.bb)
     
 end
 if(createdynamic.custom)
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3692,7 +3697,7 @@ dynparentnode=conparentnode;
         end
     end         
         
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3720,7 +3725,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3746,7 +3751,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3772,7 +3777,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3798,7 +3803,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3824,7 +3829,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -3850,7 +3855,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6498,7 +6503,7 @@ end
 % % create node
 if(create==1)
 node_toadd=node;
-childNode = uitreenode('v0','dummy', 'Connectivity', [], 0);
+childNode = eeglink_legacy_treenode('dummy', 'Connectivity', [], 0);
 [I] = imread('Icons/connectivity_icon.png');
 javaImage_eeg = im2java(I);
 childNode.setIcon(javaImage_eeg);
@@ -6511,7 +6516,7 @@ conparentnode=childNode;
 
 if(creastatic)
     statMat=connectivity.static;
-    childNode = uitreenode('v0','dummy', 'Static', [], 0);
+    childNode = eeglink_legacy_treenode('dummy', 'Static', [], 0);
 [I] = imread('Icons/static_icon.png');
     javaImage_eeg = im2java(I);
     childNode.setIcon(javaImage_eeg);
@@ -6523,7 +6528,7 @@ if(creastatic)
     statparentnode=childNode;
     
     if(createstatic.delta)
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6538,7 +6543,7 @@ if(creastatic)
     end
     
     if(createstatic.theta)
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6551,7 +6556,7 @@ if(creastatic)
     
     end
 if(createstatic.alpha)
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6564,7 +6569,7 @@ if(createstatic.alpha)
     
 end
 if(createstatic.beta)
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6577,7 +6582,7 @@ if(createstatic.beta)
     
 end
 if(createstatic.gamma)
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6590,7 +6595,7 @@ if(createstatic.gamma)
     
 end
 if(createstatic.bb)
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6603,7 +6608,7 @@ if(createstatic.bb)
     
 end
 if(createstatic.custom)
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6630,7 +6635,7 @@ else
             continue;
         end
     end
-    childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+    childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6656,7 +6661,7 @@ else
             continue;
         end
     end  
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6680,7 +6685,7 @@ if(createstatic.alpha)
             continue;
         end
     end  
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6705,7 +6710,7 @@ if(createstatic.beta)
         end
     end  
     
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6730,7 +6735,7 @@ if(createstatic.gamma)
             continue;
         end
     end  
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6755,7 +6760,7 @@ if(createstatic.bb)
         end
     end  
     
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6780,7 +6785,7 @@ if(createstatic.custom)
         end
     end  
     
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6797,7 +6802,7 @@ end
 
 if(creadynamic)
     statMat=connectivity.dynamic;
-    childNode = uitreenode('v0','dummy', 'Dynamic', [], 0);
+    childNode = eeglink_legacy_treenode('dummy', 'Dynamic', [], 0);
 [I] = imread('Icons/dynamic_icon.png');
     javaImage_eeg = im2java(I);
     childNode.setIcon(javaImage_eeg);
@@ -6809,7 +6814,7 @@ if(creadynamic)
     statparentnode=childNode;
     
     if(createdynamic.delta)
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6824,7 +6829,7 @@ if(creadynamic)
     end
     
     if(createdynamic.theta)
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6837,7 +6842,7 @@ if(creadynamic)
     
     end
 if(createdynamic.alpha)
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6850,7 +6855,7 @@ if(createdynamic.alpha)
     
 end
 if(createdynamic.beta)
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6863,7 +6868,7 @@ if(createdynamic.beta)
     
 end
 if(createdynamic.gamma)
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6876,7 +6881,7 @@ if(createdynamic.gamma)
     
 end
 if(createdynamic.bb)
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6889,7 +6894,7 @@ if(createdynamic.bb)
     
 end
 if(createdynamic.custom)
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6918,7 +6923,7 @@ else
         end
     end         
         
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6944,7 +6949,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6968,7 +6973,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -6992,7 +6997,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7016,7 +7021,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7040,7 +7045,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7064,7 +7069,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7086,7 +7091,7 @@ else
 if(creastatic)
 conparentnode=node.getNextNode;
     statMat=connectivity.static;
-    childNode = uitreenode('v0','dummy', 'Static', [], 0);
+    childNode = eeglink_legacy_treenode('dummy', 'Static', [], 0);
 [I] = imread('Icons/static_icon.png');
     javaImage_eeg = im2java(I);
     childNode.setIcon(javaImage_eeg);
@@ -7098,7 +7103,7 @@ conparentnode=node.getNextNode;
     statparentnode=childNode;
     
     if(createstatic.delta)
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7113,7 +7118,7 @@ conparentnode=node.getNextNode;
     end
     
     if(createstatic.theta)
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7126,7 +7131,7 @@ conparentnode=node.getNextNode;
     
     end
 if(createstatic.alpha)
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7139,7 +7144,7 @@ if(createstatic.alpha)
     
 end
 if(createstatic.beta)
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7152,7 +7157,7 @@ if(createstatic.beta)
     
 end
 if(createstatic.gamma)
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7165,7 +7170,7 @@ if(createstatic.gamma)
     
 end
 if(createstatic.bb)
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7178,7 +7183,7 @@ if(createstatic.bb)
     
 end
 if(createstatic.custom)
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7197,7 +7202,7 @@ conparentnode=node.getNextNode;
 
     if(createstatic.delta)
         statparentnode=conparentnode.getNextNode;
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7214,7 +7219,7 @@ conparentnode=node.getNextNode;
     if(createstatic.theta)
                 statparentnode=conparentnode.getNextNode;
 
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7229,7 +7234,7 @@ conparentnode=node.getNextNode;
 if(createstatic.alpha)
             statparentnode=conparentnode.getNextNode;
 
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7244,7 +7249,7 @@ end
 if(createstatic.beta)
             statparentnode=conparentnode.getNextNode;
 
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7259,7 +7264,7 @@ end
 if(createstatic.gamma)
                 statparentnode=conparentnode.getNextNode;
 
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7274,7 +7279,7 @@ end
 if(createstatic.bb)
             statparentnode=conparentnode.getNextNode;
 
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7289,7 +7294,7 @@ end
 if(createstatic.custom)
             statparentnode=conparentnode.getNextNode;
 
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7308,7 +7313,7 @@ if(creadynamic)
     conparentnode=node.getNextNode;
 
     statMat=connectivity.dynamic;
-    childNode = uitreenode('v0','dummy', 'Dynamic', [], 0);
+    childNode = eeglink_legacy_treenode('dummy', 'Dynamic', [], 0);
 [I] = imread('Icons/dynamic_icon.png');
     javaImage_eeg = im2java(I);
     childNode.setIcon(javaImage_eeg);
@@ -7320,7 +7325,7 @@ if(creadynamic)
     statparentnode=childNode;
     
     if(createdynamic.delta)
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7335,7 +7340,7 @@ if(creadynamic)
     end
     
     if(createdynamic.theta)
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7348,7 +7353,7 @@ if(creadynamic)
     
     end
 if(createdynamic.alpha)
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7361,7 +7366,7 @@ if(createdynamic.alpha)
     
 end
 if(createdynamic.beta)
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7374,7 +7379,7 @@ if(createdynamic.beta)
     
 end
 if(createdynamic.gamma)
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7387,7 +7392,7 @@ if(createdynamic.gamma)
     
 end
 if(createdynamic.bb)
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7400,7 +7405,7 @@ if(createdynamic.bb)
     
 end
 if(createdynamic.custom)
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7430,7 +7435,7 @@ dynparentnode=conparentnode;
         end
     end         
         
-           childNode = uitreenode('v0','dummy', 'Delta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Delta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7458,7 +7463,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Theta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Theta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7484,7 +7489,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Alpha', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Alpha', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7510,7 +7515,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Beta', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Beta', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7536,7 +7541,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Gamma', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Gamma', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7562,7 +7567,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'bb', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'bb', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -7588,7 +7593,7 @@ dynparentnode=conparentnode;
             continue;
         end
     end 
-           childNode = uitreenode('v0','dummy', 'Custom', [], 0);
+           childNode = eeglink_legacy_treenode('dummy', 'Custom', [], 0);
 [I] = imread('Icons/icon_conn.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);

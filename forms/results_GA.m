@@ -46,6 +46,9 @@ end
 
 % --- Executes just before results_GA is made visible.
 function results_GA_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
+eeglink_apply_modern_style(hObject);
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
@@ -53,11 +56,9 @@ function results_GA_OpeningFcn(hObject, eventdata, handles, varargin)
 % varargin   command line arguments to results_GA (see VARARGIN)
   movegui(handles.figure1,'center')  
 
-set(handles.figure1,'WindowStyle','modal')
+set(handles.figure1,'WindowStyle','normal')
 set(handles.figure1, 'Name', 'Group analysis');
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes1);
-imshow(YourImage)
+try, set(handles.axes1,'Visible','off'); catch, end
 global data1 data2
 
 % % get group1 names, group2 names from varargin
@@ -87,13 +88,14 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
+            set(field,'FontUnits','points');
 
         catch
         end
     end
 % Update handles structure
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
 
 
 % UIWAIT makes results_GA wait for user response (see UIRESUME)
@@ -338,6 +340,11 @@ else
 ListBoxValue = get(handles.list_nodevsedge,'Value');
 if(ListBoxValue==1)
 % %     node-wise
+[okBCT,msgBCT]=eeglink_prepare_bct(true);
+if ~okBCT
+    errordlg(msgBCT,'EEGLINK - Brain Connectivity Toolbox');
+    return
+end
 
            dist1=[];
 dist2=[];
@@ -1011,6 +1018,16 @@ end
      end
 else
 % %     edge-wise
+[okNBS,msgNBS,nbsDir]=eeglink_prepare_nbs(true);
+if ~okNBS
+    errordlg(msgNBS,'EEGLINK - NBS');
+    return
+end
+nbsTemp=fullfile(nbsDir,'temp');
+if ~isfolder(nbsTemp), mkdir(nbsTemp); end
+conFile=fullfile(nbsTemp,'ConMat.mat');
+designFile=fullfile(nbsTemp,'designMat.mat');
+sFile=fullfile(nbsDir,'S.mat');
 
 switch(get(handles.pop_method_edge,'Value'))
     case 1
@@ -1060,15 +1077,26 @@ nbSubjects=1;
        design(nbSubjects,1)=0;
        nbSubjects=nbSubjects+1;
     end
-    save('external/NBS1.2/temp/ConMat.mat','Mat');
-     save('external/NBS1.2/temp/designMat.mat','design');
+    save(conFile,'Mat');
+     save(designFile,'design');
    
-UI.design.ui='external/NBS1.2/temp/designMat.mat';
+UI.design.ui=designFile;
 UI.exchange.ui=''; 
-UI.matrices.ui='external/NBS1.2/temp/ConMat.mat';
+UI.matrices.ui=conFile;
 UI.node_coor.ui='';                       
 UI.node_label.ui='';
-load('external/NBS1.2/S.mat');
+if isfile(sFile)
+    tmpS = load(sFile);
+    if isfield(tmpS,'S')
+        S = tmpS.S;
+    else
+        S = [];
+    end
+else
+    % NBS v1.2 does not require S.mat for command-line execution.
+    % The NBS author recommends S=[] when no GUI settings file is present.
+    S = [];
+end
 f = waitbar(0,'Please wait...');
 NBSrun(UI,S)
 waitbar(1,f,'Finished');
@@ -1116,15 +1144,26 @@ nbSubjects=1;
        design(nbSubjects,1)=0;
        nbSubjects=nbSubjects+1;
     end
-    save('external/NBS1.2/temp/ConMat.mat','Mat');
-     save('external/NBS1.2/temp/designMat.mat','design');
+    save(conFile,'Mat');
+     save(designFile,'design');
    
-UI.design.ui='external/NBS1.2/temp/designMat.mat';
+UI.design.ui=designFile;
 UI.exchange.ui=''; 
-UI.matrices.ui='external/NBS1.2/temp/ConMat.mat';
+UI.matrices.ui=conFile;
 UI.node_coor.ui='';                       
 UI.node_label.ui='';
-load('NBS1.2/S.mat');
+if isfile(sFile)
+    tmpS = load(sFile);
+    if isfield(tmpS,'S')
+        S = tmpS.S;
+    else
+        S = [];
+    end
+else
+    % NBS v1.2 does not require S.mat for command-line execution.
+    % The NBS author recommends S=[] when no GUI settings file is present.
+    S = [];
+end
 NBSrun(UI,S)
 results=zeros(size(Mat,1),size(Mat,1));
 results2=zeros(size(Mat,1),size(Mat,1));
@@ -1168,15 +1207,26 @@ nbSubjects=1;
        design(nbSubjects,1)=0;
        nbSubjects=nbSubjects+1;
     end
-    save('external/NBS1.2/temp/ConMat.mat','Mat');
-     save('external/NBS1.2/temp/designMat.mat','design');
+    save(conFile,'Mat');
+     save(designFile,'design');
    
-UI.design.ui='external/NBS1.2/temp/designMat.mat';
+UI.design.ui=designFile;
 UI.exchange.ui=''; 
-UI.matrices.ui='external/NBS1.2/temp/ConMat.mat';
+UI.matrices.ui=conFile;
 UI.node_coor.ui='';                       
 UI.node_label.ui='';
-load('NBS1.2/S.mat');
+if isfile(sFile)
+    tmpS = load(sFile);
+    if isfield(tmpS,'S')
+        S = tmpS.S;
+    else
+        S = [];
+    end
+else
+    % NBS v1.2 does not require S.mat for command-line execution.
+    % The NBS author recommends S=[] when no GUI settings file is present.
+    S = [];
+end
 NBSrun(UI,S)
 results=zeros(size(Mat,1),size(Mat,1));
 results2=zeros(size(Mat,1),size(Mat,1));
@@ -1220,15 +1270,26 @@ nbSubjects=1;
        design(nbSubjects,1)=0;
        nbSubjects=nbSubjects+1;
     end
-    save('external/NBS1.2/temp/ConMat.mat','Mat');
-     save('external/NBS1.2/temp/designMat.mat','design');
+    save(conFile,'Mat');
+     save(designFile,'design');
    
-UI.design.ui='external/NBS1.2/temp/designMat.mat';
+UI.design.ui=designFile;
 UI.exchange.ui=''; 
-UI.matrices.ui='external/NBS1.2/temp/ConMat.mat';
+UI.matrices.ui=conFile;
 UI.node_coor.ui='';                       
 UI.node_label.ui='';
-load('NBS1.2/S.mat');
+if isfile(sFile)
+    tmpS = load(sFile);
+    if isfield(tmpS,'S')
+        S = tmpS.S;
+    else
+        S = [];
+    end
+else
+    % NBS v1.2 does not require S.mat for command-line execution.
+    % The NBS author recommends S=[] when no GUI settings file is present.
+    S = [];
+end
 NBSrun(UI,S)
 results=zeros(size(Mat,1),size(Mat,1));
 results2=zeros(size(Mat,1),size(Mat,1));
@@ -1272,15 +1333,26 @@ nbSubjects=1;
        design(nbSubjects,1)=0;
        nbSubjects=nbSubjects+1;
     end
-    save('external/NBS1.2/temp/ConMat.mat','Mat');
-     save('external/NBS1.2/temp/designMat.mat','design');
+    save(conFile,'Mat');
+     save(designFile,'design');
    
-UI.design.ui='external/NBS1.2/temp/designMat.mat';
+UI.design.ui=designFile;
 UI.exchange.ui=''; 
-UI.matrices.ui='external/NBS1.2/temp/ConMat.mat';
+UI.matrices.ui=conFile;
 UI.node_coor.ui='';                       
 UI.node_label.ui='';
-load('NBS1.2/S.mat');
+if isfile(sFile)
+    tmpS = load(sFile);
+    if isfield(tmpS,'S')
+        S = tmpS.S;
+    else
+        S = [];
+    end
+else
+    % NBS v1.2 does not require S.mat for command-line execution.
+    % The NBS author recommends S=[] when no GUI settings file is present.
+    S = [];
+end
 NBSrun(UI,S)
 results=zeros(size(Mat,1),size(Mat,1));
 results2=zeros(size(Mat,1),size(Mat,1));
@@ -1324,15 +1396,26 @@ nbSubjects=1;
        design(nbSubjects,1)=0;
        nbSubjects=nbSubjects+1;
     end
-    save('external/NBS1.2/temp/ConMat.mat','Mat');
-     save('external/NBS1.2/temp/designMat.mat','design');
+    save(conFile,'Mat');
+     save(designFile,'design');
    
-UI.design.ui='external/NBS1.2/temp/designMat.mat';
+UI.design.ui=designFile;
 UI.exchange.ui=''; 
-UI.matrices.ui='external/NBS1.2/temp/ConMat.mat';
+UI.matrices.ui=conFile;
 UI.node_coor.ui='';                       
 UI.node_label.ui='';
-load('NBS1.2/S.mat');
+if isfile(sFile)
+    tmpS = load(sFile);
+    if isfield(tmpS,'S')
+        S = tmpS.S;
+    else
+        S = [];
+    end
+else
+    % NBS v1.2 does not require S.mat for command-line execution.
+    % The NBS author recommends S=[] when no GUI settings file is present.
+    S = [];
+end
 NBSrun(UI,S)
 results=zeros(size(Mat,1),size(Mat,1));
 results2=zeros(size(Mat,1),size(Mat,1));
@@ -1518,23 +1601,23 @@ if(ListBoxValue==1)
 % % load files for drawing
 if(nscouts==68)
 % %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
+    load(eeglink_data_path('visualization/desikan/desikan_labels.mat'));
+    load(eeglink_data_path('visualization/desikan/desikan_mni_icbm.mat'));
 else
  if(nscouts==148)
 % %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
+    load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'));
+    load(eeglink_data_path('visualization/destrieux/destrieux_mni_icbm.mat'));
  else
      if(nscouts==210)
 % %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'));
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_mni_icbm.mat'));
 
      end
 end
 end
-load('data/visualization/Surfmatrix_icbm.mat');
+load(eeglink_data_path('visualization/Surfmatrix_icbm.mat'));
 
 % % prepare the spherwidths
 sphereWidths=zeros(nscouts,1);
@@ -1577,23 +1660,23 @@ else
 global finalresults
     if(size(finalresults.delta,1)==68)
 % %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
+    load(eeglink_data_path('visualization/desikan/desikan_labels.mat'));
+    load(eeglink_data_path('visualization/desikan/desikan_mni_icbm.mat'));
 else
  if(size(finalresults.delta,1)==148)
 % %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
+    load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'));
+    load(eeglink_data_path('visualization/destrieux/destrieux_mni_icbm.mat'));
  else
      if(size(finalresults.delta,1)==210)
 % %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'));
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_mni_icbm.mat'));
 
      end
 end
 end
-load('data/visualization/Surfmatrix_icbm.mat');
+load(eeglink_data_path('visualization/Surfmatrix_icbm.mat'));
 if(sum(sum(finalresults.delta))==0)
     figure
     
@@ -1624,23 +1707,23 @@ if(ListBoxValue==1)
 % % load files for drawing
 if(nscouts==68)
 % %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
+    load(eeglink_data_path('visualization/desikan/desikan_labels.mat'));
+    load(eeglink_data_path('visualization/desikan/desikan_mni_icbm.mat'));
 else
  if(nscouts==148)
 % %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
+    load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'));
+    load(eeglink_data_path('visualization/destrieux/destrieux_mni_icbm.mat'));
  else
      if(nscouts==210)
 % %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'));
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_mni_icbm.mat'));
 
      end
 end
 end
-load('data/visualization/Surfmatrix_icbm.mat');
+load(eeglink_data_path('visualization/Surfmatrix_icbm.mat'));
 
 % % prepare the spherwidths
 sphereWidths=zeros(nscouts,1);
@@ -1680,23 +1763,23 @@ else
 global finalresults
     if(size(finalresults.theta,1)==68)
 % %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
+    load(eeglink_data_path('visualization/desikan/desikan_labels.mat'));
+    load(eeglink_data_path('visualization/desikan/desikan_mni_icbm.mat'));
 else
  if(size(finalresults.theta,1)==148)
 % %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
+    load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'));
+    load(eeglink_data_path('visualization/destrieux/destrieux_mni_icbm.mat'));
  else
      if(size(finalresults.theta,1)==210)
 % %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'));
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_mni_icbm.mat'));
 
      end
 end
 end
-load('data/visualization/Surfmatrix_icbm.mat');
+load(eeglink_data_path('visualization/Surfmatrix_icbm.mat'));
 if(sum(sum(finalresults.theta))==0)
     figure
     
@@ -1729,23 +1812,23 @@ if(ListBoxValue==1)
 % % load files for drawing
 if(nscouts==68)
 % %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
+    load(eeglink_data_path('visualization/desikan/desikan_labels.mat'));
+    load(eeglink_data_path('visualization/desikan/desikan_mni_icbm.mat'));
 else
  if(nscouts==148)
 % %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
+    load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'));
+    load(eeglink_data_path('visualization/destrieux/destrieux_mni_icbm.mat'));
  else
      if(nscouts==210)
 % %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'));
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_mni_icbm.mat'));
 
      end
 end
 end
-load('data/visualization/Surfmatrix_icbm.mat');
+load(eeglink_data_path('visualization/Surfmatrix_icbm.mat'));
 
 % % prepare the spherwidths
 sphereWidths=zeros(nscouts,1);
@@ -1786,23 +1869,23 @@ else
 global finalresults
     if(size(finalresults.beta,1)==68)
 % %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
+    load(eeglink_data_path('visualization/desikan/desikan_labels.mat'));
+    load(eeglink_data_path('visualization/desikan/desikan_mni_icbm.mat'));
 else
  if(size(finalresults.beta,1)==148)
 % %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
+    load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'));
+    load(eeglink_data_path('visualization/destrieux/destrieux_mni_icbm.mat'));
  else
      if(size(finalresults.beta,1)==210)
 % %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'));
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_mni_icbm.mat'));
 
      end
 end
 end
-load('data/visualization/Surfmatrix_icbm.mat');
+load(eeglink_data_path('visualization/Surfmatrix_icbm.mat'));
 if(sum(sum(finalresults.beta))==0)
     figure
     
@@ -1835,23 +1918,23 @@ if(ListBoxValue==1)
 % % load files for drawing
 if(nscouts==68)
 % %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
+    load(eeglink_data_path('visualization/desikan/desikan_labels.mat'));
+    load(eeglink_data_path('visualization/desikan/desikan_mni_icbm.mat'));
 else
  if(nscouts==148)
 % %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
+    load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'));
+    load(eeglink_data_path('visualization/destrieux/destrieux_mni_icbm.mat'));
  else
      if(nscouts==210)
 % %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'));
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_mni_icbm.mat'));
 
      end
 end
 end
-load('data/visualization/Surfmatrix_icbm.mat');
+load(eeglink_data_path('visualization/Surfmatrix_icbm.mat'));
 
 % % prepare the spherwidths
 sphereWidths=zeros(nscouts,1);
@@ -1894,23 +1977,23 @@ else
 global finalresults
     if(size(finalresults.alpha,1)==68)
 % %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
+    load(eeglink_data_path('visualization/desikan/desikan_labels.mat'));
+    load(eeglink_data_path('visualization/desikan/desikan_mni_icbm.mat'));
 else
  if(size(finalresults.alpha,1)==148)
 % %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
+    load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'));
+    load(eeglink_data_path('visualization/destrieux/destrieux_mni_icbm.mat'));
  else
      if(size(finalresults.alpha,1)==210)
 % %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'));
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_mni_icbm.mat'));
 
      end
 end
 end
-load('data/visualization/Surfmatrix_icbm.mat');
+load(eeglink_data_path('visualization/Surfmatrix_icbm.mat'));
 if(sum(sum(finalresults.alpha))==0)
     figure
     
@@ -1936,6 +2019,8 @@ F_BNV.MF='external/BrainNetViewer_20181219/Data/SurfTemplate/BrainMesh_ICBM152.n
 F_BNV.NI='data/temp/NodeBNV.node';
 F_BNV.NT='';
 F_BNV.VF='';
+[bnvOK,bnvMsg]=eeglink_prepare_brainnetviewer(true);
+if ~bnvOK, errordlg(bnvMsg,'EEGLINK - BrainNet Viewer'); return; end
 BrainNet;
 
 function pushFDR_e(source,event,sphereWidths,nscouts,scout_mni,scout_labels,conn)
@@ -1947,6 +2032,8 @@ F_BNV.MF='external/BrainNetViewer_20181219/Data/SurfTemplate/BrainMesh_ICBM152.n
 F_BNV.NI='data/temp/NodeBNV.node';
 F_BNV.NT='data/temp/EdgeBNV.edge';
 F_BNV.VF='';
+[bnvOK,bnvMsg]=eeglink_prepare_brainnetviewer(true);
+if ~bnvOK, errordlg(bnvMsg,'EEGLINK - BrainNet Viewer'); return; end
 BrainNet;
 
 % uiwait(bn);
@@ -1963,23 +2050,23 @@ if(ListBoxValue==1)
 % % load files for drawing
 if(nscouts==68)
 % %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
+    load(eeglink_data_path('visualization/desikan/desikan_labels.mat'));
+    load(eeglink_data_path('visualization/desikan/desikan_mni_icbm.mat'));
 else
  if(nscouts==148)
 % %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
+    load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'));
+    load(eeglink_data_path('visualization/destrieux/destrieux_mni_icbm.mat'));
  else
      if(nscouts==210)
 % %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'));
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_mni_icbm.mat'));
 
      end
 end
 end
-load('data/visualization/Surfmatrix_icbm.mat');
+load(eeglink_data_path('visualization/Surfmatrix_icbm.mat'));
 
 % % prepare the spherwidths
 sphereWidths=zeros(nscouts,1);
@@ -2022,23 +2109,23 @@ else
 global finalresults
     if(size(finalresults.gamma,1)==68)
 % %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
+    load(eeglink_data_path('visualization/desikan/desikan_labels.mat'));
+    load(eeglink_data_path('visualization/desikan/desikan_mni_icbm.mat'));
 else
  if(size(finalresults.gamma,1)==148)
 % %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
+    load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'));
+    load(eeglink_data_path('visualization/destrieux/destrieux_mni_icbm.mat'));
  else
      if(size(finalresults.gamma,1)==210)
 % %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'));
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_mni_icbm.mat'));
 
      end
 end
 end
-load('data/visualization/Surfmatrix_icbm.mat');
+load(eeglink_data_path('visualization/Surfmatrix_icbm.mat'));
 if(sum(sum(finalresults.gamma))==0)
     figure
     
@@ -2070,23 +2157,23 @@ if(ListBoxValue==1)
 % % load files for drawing
 if(nscouts==68)
 % %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
+    load(eeglink_data_path('visualization/desikan/desikan_labels.mat'));
+    load(eeglink_data_path('visualization/desikan/desikan_mni_icbm.mat'));
 else
  if(nscouts==148)
 % %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
+    load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'));
+    load(eeglink_data_path('visualization/destrieux/destrieux_mni_icbm.mat'));
  else
      if(nscouts==210)
 % %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'));
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_mni_icbm.mat'));
 
      end
 end
 end
-load('data/visualization/Surfmatrix_icbm.mat');
+load(eeglink_data_path('visualization/Surfmatrix_icbm.mat'));
 
 % % prepare the spherwidths
 sphereWidths=zeros(nscouts,1);
@@ -2127,23 +2214,23 @@ else
 global finalresults
     if(size(finalresults.custom,1)==68)
 % %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
+    load(eeglink_data_path('visualization/desikan/desikan_labels.mat'));
+    load(eeglink_data_path('visualization/desikan/desikan_mni_icbm.mat'));
 else
  if(size(finalresults.custom,1)==148)
 % %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
+    load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'));
+    load(eeglink_data_path('visualization/destrieux/destrieux_mni_icbm.mat'));
  else
      if(size(finalresults.custom,1)==210)
 % %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'));
+    load(eeglink_data_path('visualization/brainnetome/brainnetome_mni_icbm.mat'));
 
      end
 end
 end
-load('data/visualization/Surfmatrix_icbm.mat');
+load(eeglink_data_path('visualization/Surfmatrix_icbm.mat'));
 if(sum(sum(finalresults.custom))==0)
     figure
     

@@ -46,19 +46,20 @@ end
 
 % --- Executes just before Dyn_SL is made visible.
 function Dyn_SL_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
+eeglink_apply_modern_style(hObject);
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
 % handles    structure with handles and user data (see GUIDATA)
 % varargin   command line arguments to Dyn_SL (see VARARGIN)
 
-set(handles.figure1,'WindowStyle','modal')
+set(handles.figure1,'WindowStyle','normal')
 set(handles.figure1, 'Name', 'Dynamic analysis');
   movegui(handles.figure1,'center')  
 
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes1);
-imshow(YourImage)
+try, set(handles.axes1,'Visible','off'); catch, end
 fn = fieldnames(handles);
     
     for i = 1:numel(fn)
@@ -69,7 +70,7 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
+            set(field,'FontUnits','points');
 
         catch
         end
@@ -94,11 +95,21 @@ end
  set(handles.push_gammaRes,'Enable','off')
  set(handles.push_customRes,'Enable','off')
 
+% Modified K-means is the toolbox's recommended/default microstate method
+% and avoids path collisions with legacy kmeans.m files from old EEGLABs.
+try, set(handles.pop_algo,'Value',2); set(handles.panel_taahc,'Visible','off'); set(handles.panel_kmeans,'Visible','on'); catch, end
+% Fast, publication-friendly defaults; users can increase repetitions for final analyses.
+try, set(handles.edit_Nrep,'String','20'); catch, end
+try, set(handles.edit_maxIter,'String','300'); catch, end
+try, set(handles.edit_Nmicrostates,'String','3:6'); catch, end
+try, eeglink_layout_microstate_form(handles.figure1); catch ME, warning('EEGLINK:MicrostateLayout','%s',ME.message); end
+
 % Choose default command line output for Dyn_SL
 handles.output = hObject;
 
 % Update handles structure
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
 
 
 % UIWAIT makes Dyn_SL wait for user response (see UIRESUME)
@@ -483,22 +494,22 @@ srate=1;
 % %  aggregate all frequency specific dynamic matrices from epochs
 for i=1:length(data1)
     if(isfield(data1{i},'delta'))
-      con.delta{i}=reshape(data1{i}.delta,size(data1{i}.delta,1),size(data1{i}.delta,2)*size(data1{i}.delta,3));
+      con.delta{i}=eeglink_conn_uppertri_features(data1{i}.delta);
     end
        if(isfield(data1{i},'theta'))
-      con.theta{i}=reshape(data1{i}.theta,size(data1{i}.theta,1),size(data1{i}.theta,2)*size(data1{i}.theta,3));
+      con.theta{i}=eeglink_conn_uppertri_features(data1{i}.theta);
        end
            if(isfield(data1{i},'alpha'))
-      con.alpha{i}=reshape(data1{i}.alpha,size(data1{i}.alpha,1),size(data1{i}.alpha,2)*size(data1{i}.alpha,3));
+      con.alpha{i}=eeglink_conn_uppertri_features(data1{i}.alpha);
     end
            if(isfield(data1{i},'beta'))
-      con.beta{i}=reshape(data1{i}.beta,size(data1{i}.beta,1),size(data1{i}.beta,2)*size(data1{i}.beta,3));
+      con.beta{i}=eeglink_conn_uppertri_features(data1{i}.beta);
            end
                if(isfield(data1{i},'gamma'))
-      con.gamma{i}=reshape(data1{i}.gamma,size(data1{i}.gamma,1),size(data1{i}.gamma,2)*size(data1{i}.gamma,3));
+      con.gamma{i}=eeglink_conn_uppertri_features(data1{i}.gamma);
     end
                if(isfield(data1{i},'custom'))
-      con.custom{i}=reshape(data1{i}.custom,size(data1{i}.custom,1),size(data1{i}.custom,2)*size(data1{i}.custom,3));
+      con.custom{i}=eeglink_conn_uppertri_features(data1{i}.custom);
                end
 end
 % % if the user chooses to concatenate epochs or average epochs
@@ -618,115 +629,73 @@ polarity=get(handles.check_polarity,'Value');
 determinism=get(handles.check_det,'Value');
 
 global results;
-addpath(genpath('external/eeglab13_1_1b'));
-f = waitbar(0,'Please wait...');
+
+% Brain Network States use the Microstate EEGLAB segmentation algorithms on unique connectivity-edge features.
+% Resolve it explicitly instead of silently depending on an obsolete bundled EEGLAB.
+[microOK,microMsg]=eeglink_prepare_microstate(true);
+if ~microOK
+    errordlg(microMsg,'EEGLINK - Microstate toolbox');
+    return
+end
+
+f = waitbar(0,'Preparing Brain Network States analysis...','Name','EEGLINK - Brain Network States');
 
 % % write EEGLAB structure to run the code
 if(isfield(dataeeg,'delta'))
+try, waitbar(0.10,f,'Processing delta band network states...'); drawnow; catch, end
 EEG=writeEEGLAB_struct(dataeeg.delta',srate,allsubjects.names{subjIndex},'','','');
 EEG = pop_micro_selectdata ( EEG,EEG,'datatype','ERPconc');
 
-switch(get(handles.pop_algo,'Value'))
-    case 1
-   EEG = pop_micro_segment ( EEG,'algorithm','kmeans','sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations);
-    case 2
-   EEG = pop_micro_segment ( EEG,'algorithm','modkmeans' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-    case 3
-   EEG = pop_micro_segment ( EEG,'algorithm','varmicro' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-    case 4
-      EEG = pop_micro_segment ( EEG,'algorithm','taahc' ,'sorting',sorting_function,'Nmicrostates',Nstates,'polarity',polarity,'determinism',determinism);
-end
+EEG = eeglink_micro_segment_compat(EEG,get(handles.pop_algo,'Value'),sorting_function,Nstates,Nrepetitions,maximumIterations,Thresh_conv,polarity,determinism);
 results.delta=EEG;
 set(handles.push_deltaRes,'Enable','on');
 end
 if(isfield(dataeeg,'theta'))
+try, waitbar(0.10,f,'Processing theta band network states...'); drawnow; catch, end
 EEG=writeEEGLAB_struct(dataeeg.theta',srate,allsubjects.names{subjIndex},'','','');
 EEG = pop_micro_selectdata ( EEG,EEG,'datatype','ERPconc');
 
-switch(get(handles.pop_algo,'Value'))
-    case 1
-   EEG = pop_micro_segment ( EEG,'algorithm','kmeans','sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations);
-    case 2
-   EEG = pop_micro_segment ( EEG,'algorithm','modkmeans' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-    case 3
-   EEG = pop_micro_segment ( EEG,'algorithm','varmicro' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-    case 4
-      EEG = pop_micro_segment ( EEG,'algorithm','taahc' ,'sorting',sorting_function,'Nmicrostates',Nstates,'polarity',polarity,'determinism',determinism);
-end
+EEG = eeglink_micro_segment_compat(EEG,get(handles.pop_algo,'Value'),sorting_function,Nstates,Nrepetitions,maximumIterations,Thresh_conv,polarity,determinism);
 results.theta=EEG;
 set(handles.push_thetaRes,'Enable','on');
 
 end
 if(isfield(dataeeg,'alpha'))
+try, waitbar(0.10,f,'Processing alpha band network states...'); drawnow; catch, end
 EEG=writeEEGLAB_struct(dataeeg.alpha',srate,allsubjects.names{subjIndex},'','','');
 EEG = pop_micro_selectdata ( EEG,EEG,'datatype','ERPconc');
 
-switch(get(handles.pop_algo,'Value'))
-    case 1
-   EEG = pop_micro_segment ( EEG,'algorithm','kmeans','sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations);
-    case 2
-   EEG = pop_micro_segment ( EEG,'algorithm','modkmeans' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-    case 3
-   EEG = pop_micro_segment ( EEG,'algorithm','varmicro' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-    case 4
-      EEG = pop_micro_segment ( EEG,'algorithm','taahc' ,'sorting',sorting_function,'Nmicrostates',Nstates,'polarity',polarity,'determinism',determinism);
-end
+EEG = eeglink_micro_segment_compat(EEG,get(handles.pop_algo,'Value'),sorting_function,Nstates,Nrepetitions,maximumIterations,Thresh_conv,polarity,determinism);
 results.alpha=EEG;
 set(handles.push_alphaRes,'Enable','on');
 
 end
 if(isfield(dataeeg,'beta'))
+try, waitbar(0.10,f,'Processing beta band network states...'); drawnow; catch, end
 EEG=writeEEGLAB_struct(dataeeg.beta',srate,allsubjects.names{subjIndex},'','','');
 EEG = pop_micro_selectdata ( EEG,EEG,'datatype','ERPconc');
 
-switch(get(handles.pop_algo,'Value'))
-    case 1
-   EEG = pop_micro_segment ( EEG,'algorithm','kmeans','sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations);
-    case 2
-   EEG = pop_micro_segment ( EEG,'algorithm','modkmeans' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-    case 3
-   EEG = pop_micro_segment ( EEG,'algorithm','varmicro' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-    case 4
-      EEG = pop_micro_segment ( EEG,'algorithm','taahc' ,'sorting',sorting_function,'Nmicrostates',Nstates,'polarity',polarity,'determinism',determinism);
-end
+EEG = eeglink_micro_segment_compat(EEG,get(handles.pop_algo,'Value'),sorting_function,Nstates,Nrepetitions,maximumIterations,Thresh_conv,polarity,determinism);
 results.beta=EEG;
 set(handles.push_betaRes,'Enable','on');
 
 end
 if(isfield(dataeeg,'gamma'))
+try, waitbar(0.10,f,'Processing gamma band network states...'); drawnow; catch, end
 EEG=writeEEGLAB_struct(dataeeg.gamma',srate,allsubjects.names{subjIndex},'','','');
 EEG = pop_micro_selectdata ( EEG,EEG,'datatype','ERPconc');
 
-switch(get(handles.pop_algo,'Value'))
-    case 1
-   EEG = pop_micro_segment ( EEG,'algorithm','kmeans','sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations);
-    case 2
-   EEG = pop_micro_segment ( EEG,'algorithm','modkmeans' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-    case 3
-   EEG = pop_micro_segment ( EEG,'algorithm','varmicro' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-    case 4
-      EEG = pop_micro_segment ( EEG,'algorithm','taahc' ,'sorting',sorting_function,'Nmicrostates',Nstates,'polarity',polarity,'determinism',determinism);
-   EEG = pop_micro_segment ( EEG,'algorithm','varmicro' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-end
+EEG = eeglink_micro_segment_compat(EEG,get(handles.pop_algo,'Value'),sorting_function,Nstates,Nrepetitions,maximumIterations,Thresh_conv,polarity,determinism);
 results.gamma=EEG;
 set(handles.push_gammaRes,'Enable','on');
 
 end
 if(isfield(dataeeg,'custom'))
+try, waitbar(0.10,f,'Processing custom band network states...'); drawnow; catch, end
 EEG=writeEEGLAB_struct(dataeeg.custom',srate,allsubjects.names{subjIndex},'','','');
 EEG = pop_micro_selectdata ( EEG,EEG,'datatype','ERPconc');
 
-switch(get(handles.pop_algo,'Value'))
-    case 1
-   EEG = pop_micro_segment ( EEG,'algorithm','kmeans','sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations);
-    case 2
-   EEG = pop_micro_segment ( EEG,'algorithm','modkmeans' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-    case 3
-   EEG = pop_micro_segment ( EEG,'algorithm','varmicro' ,'sorting',sorting_function,'Nmicrostates',Nstates,'Nrepetitions',Nrepetitions,'max_iterations',maximumIterations,'threshold',Thresh_conv);
-    case 4
-      EEG = pop_micro_segment ( EEG,'algorithm','taahc' ,'sorting',sorting_function,'Nmicrostates',Nstates,'polarity',polarity,'determinism',determinism);
-     
-end
+EEG = eeglink_micro_segment_compat(EEG,get(handles.pop_algo,'Value'),sorting_function,Nstates,Nrepetitions,maximumIterations,Thresh_conv,polarity,determinism);
 
 results.custom=EEG;
 set(handles.push_customRes,'Enable','on');

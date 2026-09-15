@@ -46,6 +46,9 @@ end
 
 % --- Executes just before dynamic_view is made visible.
 function dynamic_view_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
+eeglink_apply_modern_style(hObject);
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
@@ -65,13 +68,14 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
+            set(field,'FontUnits','points');
 
         catch
         end
     end
 % Update handles structure
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
 global mat;
 global stepW;
 
@@ -89,17 +93,17 @@ xticks(1:size(mat,2));
 yticks(1:size(mat,2));
 
 if(size(mat,2)==68)
-load('data/visualization/desikan/desikan_labels.mat')
-load('data/visualization/desikan/lobe_colors.mat')
+load(eeglink_data_path('visualization/desikan/desikan_labels.mat'))
+load(eeglink_data_path('visualization/desikan/lobe_colors.mat'))
 
 else
     if(size(mat,2)==148)
-        load('data/visualization/destrieux/destrieux_labels.mat')
-        load('data/visualization/destrieux/lobe_colors.mat')
+        load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'))
+        load(eeglink_data_path('visualization/destrieux/lobe_colors.mat'))
 
     else
-                load('data/visualization/brainnetome/brainnetome_labels.mat')
-                        load('data/visualization/brainnetome/lobe_colors.mat')
+                load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'))
+                        load(eeglink_data_path('visualization/brainnetome/lobe_colors.mat'))
 
     end
 end
@@ -169,17 +173,17 @@ xticks(1:size(mat,2));
 yticks(1:size(mat,2));
 
 if(size(mat,2)==68)
-load('data/visualization/desikan/desikan_labels.mat')
-load('data/visualization/desikan/lobe_colors.mat')
+load(eeglink_data_path('visualization/desikan/desikan_labels.mat'))
+load(eeglink_data_path('visualization/desikan/lobe_colors.mat'))
 
 else
     if(size(mat,2)==148)
-        load('data/visualization/destrieux/destrieux_labels.mat')
-        load('data/visualization/destrieux/lobe_colors.mat')
+        load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'))
+        load(eeglink_data_path('visualization/destrieux/lobe_colors.mat'))
 
     else
-                load('data/visualization/brainnetome/brainnetome_labels.mat')
-                        load('data/visualization/brainnetome/lobe_colors.mat')
+                load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'))
+                        load(eeglink_data_path('visualization/brainnetome/lobe_colors.mat'))
 
     end
 end
@@ -233,17 +237,17 @@ xticks(1:size(mat,2));
 yticks(1:size(mat,2));
 
 if(size(mat,2)==68)
-load('data/visualization/desikan/desikan_labels.mat')
-load('data/visualization/desikan/lobe_colors.mat')
+load(eeglink_data_path('visualization/desikan/desikan_labels.mat'))
+load(eeglink_data_path('visualization/desikan/lobe_colors.mat'))
 
 else
     if(size(mat,2)==148)
-        load('data/visualization/destrieux/destrieux_labels.mat')
-        load('data/visualization/destrieux/lobe_colors.mat')
+        load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'))
+        load(eeglink_data_path('visualization/destrieux/lobe_colors.mat'))
 
     else
-                load('data/visualization/brainnetome/brainnetome_labels.mat')
-                        load('data/visualization/brainnetome/lobe_colors.mat')
+                load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'))
+                        load(eeglink_data_path('visualization/brainnetome/lobe_colors.mat'))
 
     end
 end
@@ -312,17 +316,17 @@ xticks(1:size(mat,2));
 yticks(1:size(mat,2));
 
 if(size(mat,2)==68)
-load('data/visualization/desikan/desikan_labels.mat')
-load('data/visualization/desikan/lobe_colors.mat')
+load(eeglink_data_path('visualization/desikan/desikan_labels.mat'))
+load(eeglink_data_path('visualization/desikan/lobe_colors.mat'))
 
 else
     if(size(mat,2)==148)
-        load('data/visualization/destrieux/destrieux_labels.mat')
-        load('data/visualization/destrieux/lobe_colors.mat')
+        load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'))
+        load(eeglink_data_path('visualization/destrieux/lobe_colors.mat'))
 
     else
-                load('data/visualization/brainnetome/brainnetome_labels.mat')
-                        load('data/visualization/brainnetome/lobe_colors.mat')
+                load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'))
+                        load(eeglink_data_path('visualization/brainnetome/lobe_colors.mat'))
 
     end
 end

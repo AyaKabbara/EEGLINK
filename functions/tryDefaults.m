@@ -1,6 +1,9 @@
 % Template for all the parameters
 function [params, Visparams, CVG]=tryDefaults()
 
+% Ensure Automagic classes/functions are available before defaults are built.
+eeglink_prepare_automagic();
+
 params=struct('FilterParams' , struct('notch',    struct([]),...
                              'zapline',  struct([]),...
                              'high',     struct([]),...

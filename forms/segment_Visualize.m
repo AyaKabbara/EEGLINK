@@ -1,163 +1,180 @@
 function varargout = segment_Visualize(varargin)
-% SEGMENT_VISUALIZE MATLAB code for segment_Visualize.fig
-%      SEGMENT_VISUALIZE, by itself, creates a new SEGMENT_VISUALIZE or raises the existing
-%      singleton*.
-%
-%      H = SEGMENT_VISUALIZE returns the handle to a new SEGMENT_VISUALIZE or the handle to
-%      the existing singleton*.
-%
-%      SEGMENT_VISUALIZE('CALLBACK',hObject,eventData,handles,...) calls the local
-%      function named CALLBACK in SEGMENT_VISUALIZE.M with the given input arguments.
-%
-%      SEGMENT_VISUALIZE('Property','Value',...) creates a new SEGMENT_VISUALIZE or raises the
-%      existing singleton*.  Starting from the left, property value pairs are
-%      applied to the GUI before segment_Visualize_OpeningFcn gets called.  An
-%      unrecognized property name or invalid value makes property application
-%      stop.  All inputs are passed to segment_Visualize_OpeningFcn via varargin.
-%
-%      *See GUI Options on GUIDE's Tools menu.  Choose "GUI allows only one
-%      instance to run (singleton)".
-%
-% See also: GUIDE, GUIDATA, GUIHANDLES
+% SEGMENT_VISUALIZE Publication-style viewer for EEGLINK Brain Network States.
+% Displays the categorical state sequence and allows inspection of each
+% recurrent connectivity centroid as an ROI-to-ROI network.
 
-% Edit the above text to modify the response to help segment_Visualize
-
-% Last Modified by GUIDE v2.5 08-Jul-2021 14:24:21
-
-% Begin initialization code - DO NOT EDIT
 gui_Singleton = 1;
-gui_State = struct('gui_Name',       mfilename, ...
-                   'gui_Singleton',  gui_Singleton, ...
-                   'gui_OpeningFcn', @segment_Visualize_OpeningFcn, ...
-                   'gui_OutputFcn',  @segment_Visualize_OutputFcn, ...
-                   'gui_LayoutFcn',  [] , ...
-                   'gui_Callback',   []);
+gui_State = struct('gui_Name',mfilename, ...
+    'gui_Singleton',gui_Singleton, ...
+    'gui_OpeningFcn',@segment_Visualize_OpeningFcn, ...
+    'gui_OutputFcn',@segment_Visualize_OutputFcn, ...
+    'gui_LayoutFcn',[], ...
+    'gui_Callback',[]);
 if nargin && ischar(varargin{1})
     gui_State.gui_Callback = str2func(varargin{1});
 end
-
 if nargout
-    [varargout{1:nargout}] = gui_mainfcn(gui_State, varargin{:});
+    [varargout{1:nargout}] = gui_mainfcn(gui_State,varargin{:});
 else
-    gui_mainfcn(gui_State, varargin{:});
+    gui_mainfcn(gui_State,varargin{:});
 end
-% End initialization code - DO NOT EDIT
+end
 
+function segment_Visualize_OpeningFcn(hObject,~,handles,varargin)
+labels = double(varargin{1}(:)');
+maps = varargin{2};
+if numel(varargin) >= 3, numberEpochsG1 = varargin{3}; else, numberEpochsG1 = 0; end
+N = size(maps,2);
 
-% --- Executes just before segment_Visualize is made visible.
-function segment_Visualize_OpeningFcn(hObject, eventdata, handles, varargin)
-% This function has no output args, see OutputFcn.
-% hObject    handle to figure
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    structure with handles and user data (see GUIDATA)
-% varargin   command line arguments to segment_Visualize (see VARARGIN)
-set(handles.figure1,'WindowStyle','modal')
-set(handles.figure1, 'Name', 'Illustrate results');
-  movegui(handles.figure1,'center')  
+try, delete(allchild(hObject)); catch, end
+set(hObject,'Name','EEGLINK - Brain Network States Results', ...
+    'NumberTitle','off','MenuBar','none','ToolBar','none', ...
+    'Color',[0.965 0.975 0.988],'WindowStyle','normal', ...
+    'Units','pixels','Position',[180 120 1120 650]);
+movegui(hObject,'center');
 
-% Choose default command line output for segment_Visualize
+navy = [0.055 0.16 0.29];
+muted = [0.36 0.43 0.52];
+card = [1 1 1];
+linec = [0.84 0.88 0.92];
+
+% Header
+hdr=uipanel('Parent',hObject,'Units','normalized','Position',[0 0.865 1 0.135], ...
+    'BackgroundColor',navy,'BorderType','none');
+uicontrol('Parent',hdr,'Style','text','Units','normalized', ...
+    'Position',[0.045 0.42 0.70 0.45],'String','Brain Network States', ...
+    'HorizontalAlignment','left','FontName','Segoe UI','FontSize',20, ...
+    'FontWeight','bold','ForegroundColor',[1 1 1],'BackgroundColor',navy);
+uicontrol('Parent',hdr,'Style','text','Units','normalized', ...
+    'Position',[0.047 0.10 0.82 0.30], ...
+    'String','Recurrent connectivity patterns extracted from time-resolved functional networks', ...
+    'HorizontalAlignment','left','FontName','Segoe UI','FontSize',10.5, ...
+    'ForegroundColor',[0.82 0.88 0.95],'BackgroundColor',navy);
+
+% Sequence card. IMPORTANT: axes is parented to this panel so it cannot be
+% hidden behind the white uipanel on MATLAB/Windows high-DPI displays.
+seqPanel=uipanel('Parent',hObject,'Units','normalized','Position',[0.045 0.38 0.91 0.43], ...
+    'BackgroundColor',card,'BorderType','line','BorderColor',linec);
+uicontrol('Parent',seqPanel,'Style','text','Units','normalized', ...
+    'Position',[0.035 0.82 0.55 0.10],'String','State sequence across dynamic windows', ...
+    'HorizontalAlignment','left','FontName','Segoe UI','FontSize',12.5, ...
+    'FontWeight','bold','ForegroundColor',navy,'BackgroundColor',card);
+subtitle = sprintf('%d windows   |   %d network states',numel(labels),N);
+uicontrol('Parent',seqPanel,'Style','text','Units','normalized', ...
+    'Position',[0.035 0.70 0.55 0.09],'String',subtitle, ...
+    'HorizontalAlignment','left','FontName','Segoe UI','FontSize',9.5, ...
+    'ForegroundColor',muted,'BackgroundColor',card);
+
+ax = axes('Parent',seqPanel,'Units','normalized','Position',[0.04 0.18 0.82 0.40]);
+seqImg = repmat(labels,22,1);
+imagesc(ax,seqImg);
+set(ax,'YTick',[],'Box','on','FontName','Segoe UI','FontSize',9.5, ...
+    'TickDir','out','Color',card,'XColor',[0.25 0.30 0.36], ...
+    'YColor',[0.84 0.88 0.92],'LineWidth',0.8,'Layer','top');
+xlim(ax,[0.5 numel(labels)+0.5]);
+if numel(labels) > 1
+    xt = unique(round(linspace(1,numel(labels),7)));
+    set(ax,'XTick',xt,'XTickLabel',string(xt));
+end
+xlabel(ax,'Dynamic window','FontName','Segoe UI','FontSize',10);
+stateCmap = lines(max(N,1));
+colormap(ax,stateCmap);
+caxis(ax,[0.5 max(N,1)+0.5]);
+cb = colorbar(ax,'eastoutside');
+cb.Ticks = 1:N;
+cb.TickLabels = compose('S%d',1:N);
+cb.FontName = 'Segoe UI'; cb.FontSize = 9;
+cb.Label.String = 'State';
+cb.Label.FontName = 'Segoe UI';
+if numberEpochsG1 > 0 && numberEpochsG1 < numel(labels)
+    hold(ax,'on');
+    xline(ax,numberEpochsG1,'--','Group boundary','Color',[0.78 0.20 0.20], ...
+        'LineWidth',1.3,'LabelVerticalAlignment','middle');
+end
+
+% State inspection card
+statePanel=uipanel('Parent',hObject,'Units','normalized','Position',[0.045 0.08 0.91 0.245], ...
+    'BackgroundColor',card,'BorderType','line','BorderColor',linec);
+uicontrol('Parent',statePanel,'Style','text','Units','normalized', ...
+    'Position',[0.035 0.68 0.55 0.18],'String','Inspect a recurrent network state', ...
+    'HorizontalAlignment','left','FontName','Segoe UI','FontSize',12.5, ...
+    'FontWeight','bold','ForegroundColor',navy,'BackgroundColor',card);
+uicontrol('Parent',statePanel,'Style','text','Units','normalized', ...
+    'Position',[0.035 0.51 0.80 0.14], ...
+    'String','Select a state to open its connectivity pattern in the EEGLINK network viewer.', ...
+    'HorizontalAlignment','left','FontName','Segoe UI','FontSize',9.5, ...
+    'ForegroundColor',muted,'BackgroundColor',card);
+
+setappdata(hObject,'EEGLINK_BNS_MAPS',maps);
+setappdata(hObject,'EEGLINK_BNS_NSTATES',N);
+
+left = 0.035; right = 0.965; gap = 0.014;
+buttonW = min(0.16,(right-left-gap*(N-1))/max(N,1));
+for i=1:N
+    xpos = left + (i-1)*(buttonW+gap);
+    RGB = stateCmap(i,:);
+    txtcol = [0 0 0];
+    if mean(RGB) < 0.42, txtcol = [1 1 1]; end
+    uicontrol('Parent',statePanel,'Style','pushbutton','Units','normalized', ...
+        'Position',[xpos 0.16 buttonW 0.25], ...
+        'String',sprintf('State %d',i),'FontName','Segoe UI','FontSize',10.5, ...
+        'FontWeight','bold','BackgroundColor',RGB,'ForegroundColor',txtcol, ...
+        'UserData',i,'Callback',@pushB);
+end
+
 handles.output = hObject;
-fn = fieldnames(handles);
-    
-    for i = 1:numel(fn)
-        fni = string(fn(i));
-        field = handles.(fni);
-        try
-            set(field,'Units', 'normalized');
-        catch
-        end
-        try
-            set(field,'FontUnits', 'normalized');
-
-        catch
-        end
-    end
-% Update handles structure
-guidata(hObject, handles);
-labels = varargin{1};
-global maps; 
-maps=varargin{2};
-N=size(maps,2);
-hGroup = handles.panel_buttons;
-numberEpochsG1=varargin{3};
-axes(handles.axes_labels);
-imagesc(labels);
-cmap=winter(max(labels));
-colormap(gca, cmap);
-colorbar;
-
-if(numberEpochsG1>0)
-    hold on;
-    plot([numberEpochsG1 numberEpochsG1], ylim, 'r-x','LineWidth',3,'MarkerSize',5);
-    text(numberEpochsG1,1.6,'\End of Group1','Color','red')
+guidata(hObject,handles);
+set(hObject,'Visible','on');
 end
 
+function pushB(source,~)
+fig = ancestor(source,'figure');
+maps = getappdata(fig,'EEGLINK_BNS_MAPS');
+numberState = get(source,'UserData');
+edgeVector = double(maps(:,numberState));
 
-for i = 1:N
-    RGB = cmap(i,:)
-    hButton(i) = uicontrol('Style','pushbutton','String',['State' num2str(i)],...
-        'Parent',hGroup,'Units','normalized','Position',[(i-1)/(N+1)+1/32 0 1/(N+1) 1/2],...
-        'BackgroundColor',RGB,'Callback',@pushB);
+[map_todisplay,nscouts] = eeglink_bns_vector_to_matrix(edgeVector);
+[scout_labels,scout_mni,Surfmatrix] = eeglink_load_atlas_visualization(nscouts);
+
+map_todisplay = ThreshMat(map_todisplay,10);
+hFig = figure('Name',sprintf('EEGLINK - Brain Network State %d',numberState), ...
+    'NumberTitle','off','Color','w');
+movegui(hFig,'center');
+go_view_brainnetviewer_eeg(map_todisplay,'thresh_abs',0,0,scout_labels,scout_mni,Surfmatrix);
 end
 
+function [A,n] = eeglink_bns_vector_to_matrix(v)
+L = numel(v);
+nTri = (1 + sqrt(1 + 8*L))/2;
+if abs(nTri-round(nTri)) < 1e-10
+    n = round(nTri);
+    A = zeros(n,n);
+    mask = triu(true(n),1);
+    A(mask) = v(:);
+    A = A + A.';
+    return;
+end
+nSq = sqrt(L);
+if abs(nSq-round(nSq)) < 1e-10
+    n = round(nSq);
+    A = reshape(v,n,n);
+    A = (A + A.')/2;
+    return;
+end
+error('EEGLINK:BNSMapSize', ...
+    'Cannot infer ROI count from %d state features. Expected N(N-1)/2 unique edges or N^2 entries.',L);
+end
 
-function pushB(source,event)
-global maps;
-nameButton=get(source,'String');
-numberState=str2double(nameButton(6:end));
-% display(['I pushed the button named ' nameButton])
-map_todisplay=maps(:,numberState);
-nscouts=sqrt(size(map_todisplay,1));
-map_todisplay=reshape(map_todisplay,nscouts,nscouts);
-if(nscouts==68)
-% %          desikan
-    load('data/visualization/desikan/desikan_labels.mat');
-    load('data/visualization/desikan/desikan_mni_icbm.mat');
-else
- if(nscouts==148)
-% %         destrieux 
-    load('data/visualization/destrieux/destrieux_labels.mat');
-    load('data/visualization/destrieux/destrieux_mni_icbm.mat');
- else
-     if(nscouts==210)
-% %                  brainnetome
-    load('data/visualization/brainnetome/brainnetome_labels.mat');
-    load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
-
-     end
+function [labels,mni] = eeglink_bns_atlas(n)
+% Backward-compatible atlas helper. Prefer eeglink_load_atlas_visualization.
+try
+    [labels,mni,~] = eeglink_load_atlas_visualization(n);
+catch
+    labels = arrayfun(@(k)sprintf('ROI %d',k),1:n,'UniformOutput',false);
+    mni = struct('centroids',zeros(n,3));
 end
 end
 
-sphereWidths=ones(nscouts,1);
-load('data/visualization/Surfmatrix_icbm.mat');
-map_todisplay=ThreshMat(map_todisplay,10);
-hFig=figure;movegui(hFig,'center')  
-ButtonH=uicontrol('Parent',hFig,'Style','pushbutton','String','Plot BNV','Units','normalized','Position',[0.4 0.1 0.2 0.05],'Visible','on','Callback',{@pushFDR_e,sphereWidths,nscouts,scout_mni,scout_labels,map_todisplay});
-go_view_brainnetviewer_eeg(map_todisplay,'thresh_abs',0,0,scout_labels,scout_mni,Surfmatrix)
-%Add pushbutton to view data
-
-
-
-% UIWAIT makes segment_Visualize wait for user response (see UIRESUME)
-% uiwait(handles.figure1);
-
-function pushFDR_e(source,event,sphereWidths,nscouts,scout_mni,scout_labels,conn)
-global F_BNV;
-write_node(sphereWidths,nscouts,scout_mni,scout_labels);
-write_edge(sphereWidths,conn);
-
-F_BNV.MF='BrainNetViewer_20181219/Data/SurfTemplate/BrainMesh_ICBM152.nv';
-F_BNV.NI='data/temp/NodeBNV.node';
-F_BNV.NT='data/temp/EdgeBNV.edge';
-F_BNV.VF='';
-BrainNet;
-
-% --- Outputs from this function are returned to the command line.
-function varargout = segment_Visualize_OutputFcn(hObject, eventdata, handles) 
-% varargout  cell array for returning output args (see VARARGOUT);
-% hObject    handle to figure
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    structure with handles and user data (see GUIDATA)
-
-% Get default command line output from handles structure
+function varargout = segment_Visualize_OutputFcn(~,~,handles)
 varargout{1} = handles.output;
+end

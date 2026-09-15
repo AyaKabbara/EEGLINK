@@ -1,0 +1,34 @@
+EEGLINK - Source Reconstruction (Pass 24)
+
+Brainstorm/OpenMEEG are no longer required by the active source-reconstruction workflow.
+
+Requirements
+Core preprocessing: MATLAB + EEGLAB + firfilt + ICLabel
+Source reconstruction: FieldTrip
+
+The first time Source Reconstruction is clicked, EEGLINK asks for the FieldTrip
+folder containing ft_defaults.m. EEGLINK stores the path and initializes FieldTrip
+automatically. The user does not need to know FieldTrip commands.
+
+Active template pipeline:
+EEG electrodes -> template-scalp projection -> 3-shell BEMCP in FieldTrip
+-> FieldTrip leadfield -> EEGLINK inverse engine
+-> atlas/scout time series.
+
+KEEP in data/Inverse:
+- tess_head.mat
+- tess_outerskull.mat
+- tess_innerskull.mat
+- tess_cortex_pial_low.mat
+- scout_Desikan-Killiany_68.mat
+- scout_Destrieux_148.mat
+- scout_Braintomme_210.mat
+
+No longer required by the active Pass 24 source pipeline:
+- HeadModel.mat
+- OPTIONS.mat
+- tess_cortex_pial_high.mat
+
+The data/Inverse/Customized folder is not needed for the Pass 24 template workflow.
+Do not remove data/visualization files solely based on this list: other visualization
+features may still use them.

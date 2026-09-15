@@ -45,6 +45,9 @@ end
 
 % --- Executes just before Form_New is made visible.
 function Form_New_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
+eeglink_apply_modern_style(hObject);
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
@@ -65,13 +68,14 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
+            set(field,'FontUnits','points');
 
         catch
         end
     end
 % Update handles structure
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
 
 % Insert custom Title and Text if specified by the user
 % Hint: when choosing keywords, be sure they are not easily confused 
@@ -145,29 +149,25 @@ set(hObject, 'Units', OldUnits);
 % % making sure the background is behind all the other uicontrols
 % uistack(ah, 'bottom');
 
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes1);
-imshow(YourImage)
+try, set(handles.axes1,'Visible','off'); catch, end
 % Make the GUI modal
-set(handles.figure1,'WindowStyle','modal')
+set(handles.figure1,'WindowStyle','normal')
 set(handles.figure1, 'Name', 'Add New Subject');
 
-% % clear edit text when the user press the mouse
-jEditbox = findjobj(handles.subname_edit);
-set(jEditbox, 'MousePressedCallback',@ClearFunction);
-% Callback function definition
-% UIWAIT makes Form_New wait for user response (see UIRESUME)
-uiwait(handles.figure1);
-
-% jb = javax.swing.JButton;
-% jbh = handle(jb,'CallbackProperties');
-function ClearFunction(jEditbox, eventData)
-    % The following comments refer to the case of Alt-Shift-b
-    name=jEditbox.getText;
-    if(strcmp(name,'Subject Name'))
-    jEditbox.setText('');
+% R2026a: legacy GUIDE placeholder text behaves like real edit-box text.
+% Start the field empty and keep the hint as a tooltip instead, so one click
+% is enough to begin typing and the placeholder is never submitted as data.
+try
+    if strcmp(strtrim(get(handles.subname_edit,'String')),'Subject Name')
+        set(handles.subname_edit,'String','');
     end
-    % (now decide what to do with this key-press...)
+    set(handles.subname_edit,'TooltipString','Subject Name', ...
+        'FontUnits','points','FontSize',9);
+catch
+end
+% UIWAIT makes Form_New wait for user response (see UIRESUME)
+try, set(handles.figure1,'Visible','on'); drawnow; catch, end
+uiwait(handles.figure1);
 
 % --- Outputs from this function are returned to the command line.
 function varargout = Form_New_OutputFcn(hObject, eventdata, handles)
@@ -222,16 +222,24 @@ import javax.swing.*
 import javax.swing.tree.*;
 
 parent = rootNode;
-childNode = uitreenode('v0','dummy', ['S_' subjname], [], 0);
+childNode = eeglink_legacy_treenode('dummy', ['S_' subjname], [], 0);
 childNode.setIcon(javaImage_subj);
 
 allsubjects.names{numberSubjects}=subjname;
 
-treeModel.insertNodeInto(childNode,parent,parent.getChildCount()); 
-% expand to show added child
-tree.setSelectedNode( childNode );
-% insure additional nodes are added to parent
-tree.setSelectedNode( parent );
+treeModel.insertNodeInto(childNode,parent,parent.getChildCount());
+% R2026a: keep the newly-created subject visible and selected.  The old
+% Java code re-selected the parent afterwards, which can hide the visual
+% feedback with the modern uitree compatibility layer.
+tree.setSelectedNode(childNode);
+try, expand(parent.UI); catch, end
+drawnow;
+
+% Defensive check: the subject must now exist in the visible MATLAB tree.
+if isempty(childNode.UI) || ~isvalid(childNode.UI)
+    warning('EEGLINK:SubjectTreeNode', ...
+        'Subject "%s" was recorded but its visible tree node could not be created.',subjname);
+end
 
     end
 else
@@ -247,16 +255,24 @@ import javax.swing.*
 import javax.swing.tree.*;
 
 parent = rootNode;
-childNode = uitreenode('v0','dummy', ['S_' subjname], [], 0);
+childNode = eeglink_legacy_treenode('dummy', ['S_' subjname], [], 0);
 childNode.setIcon(javaImage_subj);
 
 allsubjects.names{numberSubjects}=subjname;
 
-treeModel.insertNodeInto(childNode,parent,parent.getChildCount()); 
-% expand to show added child
-tree.setSelectedNode( childNode );
-% insure additional nodes are added to parent
-tree.setSelectedNode( parent );
+treeModel.insertNodeInto(childNode,parent,parent.getChildCount());
+% R2026a: keep the newly-created subject visible and selected.  The old
+% Java code re-selected the parent afterwards, which can hide the visual
+% feedback with the modern uitree compatibility layer.
+tree.setSelectedNode(childNode);
+try, expand(parent.UI); catch, end
+drawnow;
+
+% Defensive check: the subject must now exist in the visible MATLAB tree.
+if isempty(childNode.UI) || ~isvalid(childNode.UI)
+    warning('EEGLINK:SubjectTreeNode', ...
+        'Subject "%s" was recorded but its visible tree node could not be created.',subjname);
+end
 
 end
 

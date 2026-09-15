@@ -1,0 +1,11 @@
+
+PASS 3
+- Main GUI no longer crashes when data/GlobalData.mat is absent.
+- Uses EEGLINK root to locate GlobalData.mat instead of relying on pwd.
+- Initializes GlobalData.Mri as an empty compatible structure when missing.
+- MRI/FreeSurfer features still require the original EEGLINK data resources.
+
+Pass 5:
+- Fixed newly added subject nodes not appearing in the modern tree.
+- Tree insertion now expands the parent node.
+- Selecting a node now expands all ancestors and scrolls the node into view.

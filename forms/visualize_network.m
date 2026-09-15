@@ -1,411 +1,84 @@
-function varargout = visualize_network(varargin)
-% VISUALIZE_NETWORK MATLAB code for visualize_network.fig
-%      VISUALIZE_NETWORK, by itself, creates a new VISUALIZE_NETWORK or raises the existing
-%      singleton*.
-%
-%      H = VISUALIZE_NETWORK returns the handle to a new VISUALIZE_NETWORK or the handle to
-%      the existing singleton*.
-%
-%      VISUALIZE_NETWORK('CALLBACK',hObject,eventData,handles,...) calls the local
-%      function named CALLBACK in VISUALIZE_NETWORK.M with the given input arguments.
-%
-%      VISUALIZE_NETWORK('Property','Value',...) creates a new VISUALIZE_NETWORK or raises the
-%      existing singleton*.  Starting from the left, property value pairs are
-%      applied to the GUI before visualize_network_OpeningFcn gets called.  An
-%      unrecognized property name or invalid value makes property application
-%      stop.  All inputs are passed to visualize_network_OpeningFcn via varargin.
-%
-%      *See GUI Options on GUIDE's Tools menu.  Choose "GUI allows only one
-%      instance to run (singleton)".
-%
-% See also: GUIDE, GUIDATA, GUIHANDLES
+function varargout=visualize_network(mat)
+%VISUALIZE_NETWORK Fast programmatic EEGLINK network viewer (R2026a).
+% Replaces the legacy GUIDE form to avoid delayed restyling/superposed controls.
 
-% Edit the above text to modify the response to help visualize_network
+if nargin<1 || isempty(mat), error('EEGLINK:VisualizeNetwork','Connectivity matrix is required.'); end
+nROI=size(mat,2);
+[scout_labels,scout_mni,Surfmatrix]=eeglink_load_atlas_visualization(nROI);
 
-% Last Modified by GUIDE v2.5 08-Jun-2021 00:03:22
+fig=figure('Name','Visualize network','NumberTitle','off','MenuBar','none', ...
+    'ToolBar','none','Color',[0.97 0.97 0.98],'Units','pixels', ...
+    'Position',[150 100 1050 680],'Resize','on','Visible','off');
 
-% Begin initialization code - DO NOT EDIT
-gui_Singleton = 1;
-gui_State = struct('gui_Name',       mfilename, ...
-                   'gui_Singleton',  gui_Singleton, ...
-                   'gui_OpeningFcn', @visualize_network_OpeningFcn, ...
-                   'gui_OutputFcn',  @visualize_network_OutputFcn, ...
-                   'gui_LayoutFcn',  [] , ...
-                   'gui_Callback',   []);
-if nargin && ischar(varargin{1})
-    gui_State.gui_Callback = str2func(varargin{1});
+left=uipanel('Parent',fig,'Title','Network parameters','FontSize',11, ...
+    'Units','normalized','Position',[0.02 0.08 0.29 0.84], ...
+    'BackgroundColor',[1 1 1]);
+
+uicontrol('Parent',left,'Style','text','String','Threshold type:', ...
+    'Units','normalized','Position',[0.06 0.84 0.38 0.07], ...
+    'HorizontalAlignment','left','BackgroundColor',[1 1 1],'FontSize',10);
+pop=uicontrol('Parent',left,'Style','popupmenu', ...
+    'String',{'Absolute (% of max)','Density (keep strongest %)'}, ...
+    'Units','normalized','Position',[0.47 0.845 0.47 0.07], ...
+    'FontSize',10,'BackgroundColor','white','Callback',@refresh);
+
+uicontrol('Parent',left,'Style','text','String','Threshold:', ...
+    'Units','normalized','Position',[0.06 0.72 0.38 0.07], ...
+    'HorizontalAlignment','left','BackgroundColor',[1 1 1],'FontSize',10);
+editThr=uicontrol('Parent',left,'Style','edit','String','0.90', ...
+    'Units','normalized','Position',[0.47 0.735 0.47 0.065], ...
+    'FontSize',10,'BackgroundColor','white');
+
+labels=uicontrol('Parent',left,'Style','checkbox','String','Show ROI labels', ...
+    'Units','normalized','Position',[0.06 0.61 0.70 0.07], ...
+    'Value',0,'BackgroundColor',[1 1 1],'FontSize',10,'Callback',@refresh);
+
+btn=uicontrol('Parent',left,'Style','pushbutton','String','Apply', ...
+    'Units','normalized','Position',[0.28 0.50 0.46 0.075], ...
+    'FontSize',10.5,'Callback',@refresh);
+
+txtWindow=uicontrol('Parent',left,'Style','text','String','', ...
+    'Units','normalized','Position',[0.06 0.34 0.88 0.07], ...
+    'HorizontalAlignment','left','BackgroundColor',[1 1 1],'FontSize',10);
+
+slider=[];
+if ndims(mat)==3
+    nWin=size(mat,1);
+    uicontrol('Parent',left,'Style','text','String','Dynamic window:', ...
+        'Units','normalized','Position',[0.06 0.26 0.88 0.06], ...
+        'HorizontalAlignment','left','BackgroundColor',[1 1 1],'FontSize',10);
+    slider=uicontrol('Parent',left,'Style','slider','Min',1,'Max',nWin,'Value',1, ...
+        'SliderStep',[1/max(nWin-1,1) min(10/max(nWin-1,1),1)], ...
+        'Units','normalized','Position',[0.06 0.20 0.88 0.055], ...
+        'Callback',@sliderChanged);
+    txtWindow.String=sprintf('Window 1 / %d',nWin);
 end
 
-if nargout
-    [varargout{1:nargout}] = gui_mainfcn(gui_State, varargin{:});
-else
-    gui_mainfcn(gui_State, varargin{:});
-end
-% End initialization code - DO NOT EDIT
+ax=axes('Parent',fig,'Units','normalized','Position',[0.35 0.08 0.62 0.84], ...
+    'Color','white');
 
+movegui(fig,'center');
+refresh();
+set(fig,'Visible','on');
 
-% --- Executes just before visualize_network is made visible.
-function visualize_network_OpeningFcn(hObject, eventdata, handles, varargin)
-% This function has no output args, see OutputFcn.
-% hObject    handle to figure
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    structure with handles and user data (see GUIDATA)
-% varargin   command line arguments to visualize_network (see VARARGIN)
+if nargout, varargout{1}=fig; end
 
-% Choose default command line output for visualize_network
-handles.output = hObject;
-  movegui(handles.figure1,'center')  
-
-fn = fieldnames(handles);
-    
-    for i = 1:numel(fn)
-        fni = string(fn(i));
-        field = handles.(fni);
-        try
-            set(field,'Units', 'normalized');
-        catch
+    function sliderChanged(~,~)
+        if ~isempty(slider)
+            slider.Value=round(slider.Value);
+            txtWindow.String=sprintf('Window %d / %d',round(slider.Value),size(mat,1));
         end
-        try
-            set(field,'FontUnits', 'normalized');
+        refresh();
+    end
 
-        catch
+    function refresh(~,~)
+        val=str2double(editThr.String);
+        if ~isfinite(val) || val<0 || val>1
+            val=0.90; editThr.String='0.90';
         end
+        if pop.Value==1, meth='thresh_abs'; else, meth='thresh_conn'; end
+        if ndims(mat)==2, C=mat; else, C=squeeze(mat(round(slider.Value),:,:)); end
+        axes(ax);
+        go_view_brainnetviewer_eeg(C,meth,val,labels.Value,scout_labels,scout_mni,Surfmatrix);
     end
-    
-% Update handles structure
-guidata(hObject, handles);
-
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes1);
-imshow(YourImage)
-% global count;
-% count=0;
-% Make the GUI modal
-set(handles.figure1,'WindowStyle','modal')
-set(handles.figure1, 'Name', 'Visualize network');
-global mat;
-global fig2;
-mat=varargin{1};
-label_id = get(handles.labels_check, 'Value');
-     if(size(mat,2)==68)
-% %          desikan
-            load('data/visualization/desikan/desikan_labels.mat');
-            load('data/visualization/desikan/desikan_mni_icbm.mat');
-     else
-         if(size(mat,2)==148)
-% %         destrieux 
-            load('data/visualization/destrieux/destrieux_labels.mat');
-            load('data/visualization/destrieux/destrieux_mni_icbm.mat');
-         else
-             if(size(mat,2)==210)
-% %                  brainnetome
-            load('data/visualization/brainnetome/brainnetome_labels.mat');
-            load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
-
-             end
-     end
-     end
-    load('data/visualization/Surfmatrix_icbm.mat');
-    
-fig2=handles.axes2;
-mat=varargin{1};
-if(ndims(mat)==2)
-    set(handles.uibuttongroup1,'Visible','off');
-    % %     everything is good as params
-   
-    axes(handles.axes2);
-    go_view_brainnetviewer_eeg(mat,'thresh_abs',0.9,label_id,scout_labels,scout_mni,Surfmatrix)
-   
-            
-else
-   set(handles.uibuttongroup1,'Visible','on');
-   global jsliderVis;
-%    global jrangeVis;
-      numberWindows=size(mat,1);
-   jsliderVis = javax.swing.JSlider;
-   javacomponent(jsliderVis,[50,10,200,45],handles.uibuttongroup1);
-   set( jsliderVis, 'Value',1,'Maximum',numberWindows,'Minimum',1,'MajorTickSpacing',numberWindows/4, 'MinorTickSpacing',numberWindows/16, 'PaintTicks',true, 'PaintLabels',true,'MouseReleasedCallback',{@rangeSlider_change,mat,jsliderVis,handles});
-   jsliderVis.setVisible(true);
-  
-    axes(handles.axes2);
-    go_view_brainnetviewer_eeg(squeeze(mat(1,:,:)),'thresh_abs',0.9,label_id,scout_labels,scout_mni,Surfmatrix)
-    
-   
-end
-
-% UIWAIT makes visualize_network wait for user response (see UIRESUME)
-% uiwait(handles.figure1);
-
-
-% --- Outputs from this function are returned to the command line.
-function varargout = visualize_network_OutputFcn(hObject, eventdata, handles) 
-% varargout  cell array for returning output args (see VARARGOUT);
-% hObject    handle to figure
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    structure with handles and user data (see GUIDATA)
-
-% Get default command line output from handles structure
-varargout{1} = handles.output;
-
-
-% --- Executes on button press in push_go.
-function go_plot(handles)
-% hObject    handle to push_go (see GCBO)
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    structure with handles and user data (see GUIDATA)
-threshtype=get(handles.threshtype_pop,'Value');
-global mat;
-switch threshtype
-    case 1
-        threshmeth='thresh_abs';
-    case 2        
-        threshmeth='thresh_conn';
-end
-go=0;
-try
-    threshval=get(handles.thresh_edit,'String');
-    val=str2double(threshval);
-    if(val>0)&&(val<=1)
-        go=1;
-    else 
-            msgbox('Please enter the threshold value as integer value between 0 and 1');
-            go=0;
-    end
-catch
-    msgbox('Please enter the threshold value as integer value between 0 and 1');
-    go=0;
-end
-
-if(go)
-% %     everything is good as params
-    label_id = get(handles.labels_check, 'Value');
-     if(size(mat,2)==68)
-% %          desikan
-            load('data/visualization/desikan/desikan_labels.mat');
-            load('data/visualization/desikan/desikan_mni_icbm.mat');
-     else
-         if(size(mat,2)==148)
-% %         destrieux 
-            load('data/visualization/destrieux/destrieux_labels.mat');
-            load('data/visualization/destrieux/destrieux_mni_icbm.mat');
-         else
-             if(size(mat,2)==210)
-% %                  brainnetome
-            load('data/visualization/brainnetome/brainnetome_labels.mat');
-            load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
-
-             end
-     end
-     end
-    load('data/visualization/Surfmatrix_icbm.mat');
-    
-    if(ndims(mat)==2)
-            label_id = get(handles.labels_check, 'Value');
-
-    axes(handles.axes2);
-    go_view_brainnetviewer_eeg(mat,threshmeth,val,label_id,scout_labels,scout_mni,Surfmatrix)
-    else
-% %         dynamic case
-
-%                 global jrangeVis;
-        global jsliderVis;
-
-% %         dynamic matrix
-% %        specific value 
-        
-             win = get(jsliderVis, 'Value');
-            axes(handles.axes2);
-            go_view_brainnetviewer_eeg(squeeze(mat(win,:,:)),threshmeth,val,label_id,scout_labels,scout_mni,Surfmatrix)
-    
-    end
-end
-
-function rangeSlider_change(hObj, EventData,mat,jsliderVis,handles)
-% global count; 
-% count=count+1
-go_plot(handles)
-% threshtype=get(handles.threshtype_pop,'Value');
-% switch threshtype
-%     case 1
-%         threshmeth='thresh_abs';
-%     case 2        
-%         threshmeth='thresh_conn';
-% end
-% go=0;
-% try
-%     threshval=get(handles.thresh_edit,'String');
-%     val=str2double(threshval);
-%     if(val>0)&&(val<=1)
-%         go=1;
-%     else 
-%             msgbox('Please enter the threshold value as integer value between 0 and 1');
-%             go=0;
-%     end
-% catch
-%     msgbox('Please enter the threshold value as integer value between 0 and 1');
-%     go=0;
-% end
-% 
-% if(go)
-% % %     everything is good as params
-%     label_id = get(handles.labels_check, 'Value');
-%      if(size(mat,2)==68)
-% % %          desikan
-%             load('data/visualization/desikan/desikan_labels.mat');
-%             load('data/visualization/desikan/desikan_mni_icbm.mat');
-%      else
-%          if(size(mat,2)==148)
-% % %         destrieux 
-%             load('data/visualization/destrieux/destrieux_labels.mat');
-%             load('data/visualization/destrieux/destrieux_mni_icbm.mat');
-%          else
-%              if(size(mat,2)==210)
-% % %                  brainnetome
-%             load('data/visualization/brainnetome/brainnetome_labels.mat');
-%             load('data/visualization/brainnetome/brainnetome_mni_icbm.mat');
-% 
-%              end
-%      end
-%      end
-%     load('data/visualization/Surfmatrix_icbm.mat');
-%     
-% % %         dynamic case
-% 
-% %                 global jrangeVis;
-% 
-% % %         dynamic matrix
-% % %        specific value 
-%         
-%          win = get(jsliderVis, 'Value');
-%         axes(handles.axes2);
-%         go_view_brainnetviewer_eeg(squeeze(mat(win,:,:)),threshmeth,val,label_id,scout_labels,scout_mni,Surfmatrix)
-%     
-% end
-
-
-
-% --- Executes on selection change in threshtype_pop.
-function threshtype_pop_Callback(hObject, eventdata, handles)
-% hObject    handle to threshtype_pop (see GCBO)
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    structure with handles and user data (see GUIDATA)
-
-% Hints: contents = cellstr(get(hObject,'String')) returns threshtype_pop contents as cell array
-%        contents{get(hObject,'Value')} returns selected item from threshtype_pop
-go_plot(handles)
-
-% --- Executes during object creation, after setting all properties.
-function threshtype_pop_CreateFcn(hObject, eventdata, handles)
-% hObject    handle to threshtype_pop (see GCBO)
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    empty - handles not created until after all CreateFcns called
-
-% Hint: popupmenu controls usually have a white background on Windows.
-%       See ISPC and COMPUTER.
-if ispc && isequal(get(hObject,'BackgroundColor'), get(0,'defaultUicontrolBackgroundColor'))
-    set(hObject,'BackgroundColor','white');
-end
-
-
-
-
-% --- Executes during object creation, after setting all properties.
-function thresh_edit_CreateFcn(hObject, eventdata, handles)
-% hObject    handle to thresh_edit (see GCBO)
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    empty - handles not created until after all CreateFcns called
-
-% Hint: edit controls usually have a white background on Windows.
-%       See ISPC and COMPUTER.
-if ispc && isequal(get(hObject,'BackgroundColor'), get(0,'defaultUicontrolBackgroundColor'))
-    set(hObject,'BackgroundColor','white');
-end
-
-
-% --- Executes on button press in labels_check.
-function labels_check_Callback(hObject, eventdata, handles)
-% hObject    handle to labels_check (see GCBO)
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    structure with handles and user data (see GUIDATA)
-
-% Hint: get(hObject,'Value') returns toggle state of labels_check
-go_plot(handles)
-
-
-
-function edit3_Callback(hObject, eventdata, handles)
-% hObject    handle to edit3 (see GCBO)
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    structure with handles and user data (see GUIDATA)
-
-% Hints: get(hObject,'String') returns contents of edit3 as text
-%        str2double(get(hObject,'String')) returns contents of edit3 as a double
-
-
-% --- Executes during object creation, after setting all properties.
-function edit3_CreateFcn(hObject, eventdata, handles)
-% hObject    handle to edit3 (see GCBO)
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    empty - handles not created until after all CreateFcns called
-
-% Hint: edit controls usually have a white background on Windows.
-%       See ISPC and COMPUTER.
-if ispc && isequal(get(hObject,'BackgroundColor'), get(0,'defaultUicontrolBackgroundColor'))
-    set(hObject,'BackgroundColor','white');
-end
-
-
-% --- Executes on button press in onewindow_rb.
-
-
-% --- Executes on selection change in popupmenu3.
-
-
-% --- Executes during object creation, after setting all properties.
-function popupmenu3_CreateFcn(hObject, eventdata, handles)
-% hObject    handle to popupmenu3 (see GCBO)
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    empty - handles not created until after all CreateFcns called
-
-% Hint: popupmenu controls usually have a white background on Windows.
-%       See ISPC and COMPUTER.
-if ispc && isequal(get(hObject,'BackgroundColor'), get(0,'defaultUicontrolBackgroundColor'))
-    set(hObject,'BackgroundColor','white');
-end
-
-
-
-function edit4_Callback(hObject, eventdata, handles)
-% hObject    handle to edit4 (see GCBO)
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    structure with handles and user data (see GUIDATA)
-
-% Hints: get(hObject,'String') returns contents of edit4 as text
-%        str2double(get(hObject,'String')) returns contents of edit4 as a double
-
-
-% --- Executes during object creation, after setting all properties.
-function edit4_CreateFcn(hObject, eventdata, handles)
-% hObject    handle to edit4 (see GCBO)
-% eventdata  reserved - to be defined in a future version of MATLAB
-% handles    empty - handles not created until after all CreateFcns called
-
-% Hint: edit controls usually have a white background on Windows.
-%       See ISPC and COMPUTER.
-if ispc && isequal(get(hObject,'BackgroundColor'), get(0,'defaultUicontrolBackgroundColor'))
-    set(hObject,'BackgroundColor','white');
-end
-
-
-% --- Executes on key press with focus on thresh_edit and none of its controls.
-function thresh_edit_KeyPressFcn(hObject, eventdata, handles)
-% hObject    handle to thresh_edit (see GCBO)
-% eventdata  structure with the following fields (see MATLAB.UI.CONTROL.UICONTROL)
-%	Key: name of the key that was pressed, in lower case
-%	Character: character interpretation of the key(s) that was pressed
-%	Modifier: name(s) of the modifier key(s) (i.e., control, shift) pressed
-% handles    structure with handles and user data (see GUIDATA)
-key=eventdata.Key;
-if(strcmp(key,'return'))
-    go_plot(handles)
 end

@@ -45,6 +45,9 @@ end
 
 % --- Executes just before Form_segment is made visible.
 function Form_segment_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
+eeglink_apply_modern_style(hObject);
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
@@ -65,13 +68,14 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
+            set(field,'FontUnits','points');
 
         catch
         end
     end
 % Update handles structure
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
 
 global EEG_in;
 global node_in;
@@ -79,11 +83,10 @@ global subjIndex_in;
 EEG_in = varargin{1};
 node_in=varargin{2};
 subjIndex_in=varargin{3};
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes1);
-imshow(YourImage)
+% Logo intentionally omitted in the compact R2026a dialog.
+try, eeglink_layout_segment_form(hObject); catch, end
 % Make the GUI modal
-set(handles.figure1,'WindowStyle','modal')
+set(handles.figure1,'WindowStyle','normal')
 set(handles.figure1, 'Name', 'Divide EEG into epochs');
 
         set(handles.panel_rest,'Visible','on');
@@ -92,6 +95,7 @@ set(handles.figure1, 'Name', 'Divide EEG into epochs');
 
 % Callback function definition
 % UIWAIT makes Form_New wait for user response (see UIRESUME)
+try, set(handles.figure1,'Visible','on'); drawnow; catch, end
 uiwait(handles.figure1);
 
 % jb = javax.swing.JButton;
@@ -259,6 +263,7 @@ function segment_push_Callback(hObject, eventdata, handles)
 % handles    structure with handles and user data (see GUIDATA)
 global EEG_in;    
 global allepochs;
+global allepochs_preprocessed;
 global tree;
 global treeModel;
 global rootNode;
@@ -270,7 +275,20 @@ import javax.swing.tree.*;
 
 pass=0;
 segment={};
-allepochs_before=allepochs;
+
+try
+    sourceNodeName = char(node_in.getName);
+catch
+    sourceNodeName = 'EEG';
+end
+usePreprocessedSource = strcmp(sourceNodeName,'EEG_preprocessed');
+
+if usePreprocessedSource
+    targetEpochs = allepochs_preprocessed;
+else
+    targetEpochs = allepochs;
+end
+targetEpochs_before = targetEpochs;
 deleteNodes=0;
 subjIndex=subjIndex_in;
 switch get(handles.popupmenu2,'Value')
@@ -294,17 +312,17 @@ switch get(handles.popupmenu2,'Value')
                       if(samplesOverlap==0)
                           for e=1:floor(size(original,2)/samplesEpoch)
                             segment{e}=original(:,(e-1)*samplesEpoch+1:samplesEpoch*e);
-                            allepochs{subjIndex_in,e}=EEG_in;
-                            allepochs{subjIndex_in,e}.data=segment{e};
-                            allepochs{subjIndex_in,e}.pnts=size(segment{e},2);
-                            allepochs{subjIndex_in,e}.xmax=size(segment{e},2)/allepochs{subjIndex_in,e}.srate;
-                            allepochs{subjIndex_in,e}.times=allepochs{subjIndex_in,e}.times(:,1:size(segment{e},2));
+                            targetEpochs{subjIndex_in,e}=EEG_in;
+                            targetEpochs{subjIndex_in,e}.data=segment{e};
+                            targetEpochs{subjIndex_in,e}.pnts=size(segment{e},2);
+                            targetEpochs{subjIndex_in,e}.xmax=size(segment{e},2)/targetEpochs{subjIndex_in,e}.srate;
+                            targetEpochs{subjIndex_in,e}.times=targetEpochs{subjIndex_in,e}.times(:,1:size(segment{e},2));
 %                             delete previous epochs if present 
                           end
-                           if(size(allepochs,2)>floor(size(original,2)/samplesEpoch))
+                           if(size(targetEpochs,2)>floor(size(original,2)/samplesEpoch))
                                     deleteNodes=1;
-                                for plus=e+1:size(allepochs,2)
-                                    allepochs{subjIndex_in,plus}=struct();
+                                for plus=e+1:size(targetEpochs,2)
+                                    targetEpochs{subjIndex_in,plus}=struct();
                                 end
                             
                             end
@@ -312,18 +330,18 @@ switch get(handles.popupmenu2,'Value')
                           maxE=(size(original,2)-samplesEpoch)/samplesOverlap+1;
                           for e=1:maxE
                             segment{e}=original(:,(e-1)*samplesOverlap+1:samplesEpoch+(e-1)*samplesOverlap);
-                            allepochs{subjIndex_in,e}=EEG_in;
-                            allepochs{subjIndex_in,e}.data=segment{e};
-                            allepochs{subjIndex_in,e}.pnts=size(segment{e},2);
-                            allepochs{subjIndex_in,e}.xmax=size(segment{e},2)/allepochs{subjIndex_in,e}.srate;
-                            allepochs{subjIndex_in,e}.times=allepochs{subjIndex_in,e}.times(:,1:size(segment{e},2));
+                            targetEpochs{subjIndex_in,e}=EEG_in;
+                            targetEpochs{subjIndex_in,e}.data=segment{e};
+                            targetEpochs{subjIndex_in,e}.pnts=size(segment{e},2);
+                            targetEpochs{subjIndex_in,e}.xmax=size(segment{e},2)/targetEpochs{subjIndex_in,e}.srate;
+                            targetEpochs{subjIndex_in,e}.times=targetEpochs{subjIndex_in,e}.times(:,1:size(segment{e},2));
 
                           end
-                          if(size(allepochs,2)>maxE)
+                          if(size(targetEpochs,2)>maxE)
                                                  deleteNodes=1;
 
-                                for plus=e+1:size(allepochs,2)
-                                    allepochs{subjIndex_in,plus}=struct();
+                                for plus=e+1:size(targetEpochs,2)
+                                    targetEpochs{subjIndex_in,plus}=struct();
                                 end
                           end
                       end
@@ -348,17 +366,17 @@ switch get(handles.popupmenu2,'Value')
                 for e=1:length(events.time)
                     evSample=events.time(e)*EEG_in.srate;
                     segment{e}=original(:,evSample-samplesPre:evSample+samplesPost);
-                    allepochs{subjIndex_in,e}=EEG_in;
-                            allepochs{subjIndex_in,e}.data=segment{e};
-                            allepochs{subjIndex_in,e}.pnts=size(segment{e},2);
-                            allepochs{subjIndex_in,e}.xmax=size(segment{e},2)/allepochs{subjIndex_in,e}.srate;
-                            allepochs{subjIndex_in,e}.times=allepochs{subjIndex_in,e}.times(:,1:size(segment{e},2));
+                    targetEpochs{subjIndex_in,e}=EEG_in;
+                            targetEpochs{subjIndex_in,e}.data=segment{e};
+                            targetEpochs{subjIndex_in,e}.pnts=size(segment{e},2);
+                            targetEpochs{subjIndex_in,e}.xmax=size(segment{e},2)/targetEpochs{subjIndex_in,e}.srate;
+                            targetEpochs{subjIndex_in,e}.times=targetEpochs{subjIndex_in,e}.times(:,1:size(segment{e},2));
 
                 end
-               if(size(allepochs,2)>length(events.time))
+               if(size(targetEpochs,2)>length(events.time))
                    deleteNodes=1;
-                                for plus=e+1:size(allepochs,2)
-                                    allepochs{subjIndex_in,plus}=struct();
+                                for plus=e+1:size(targetEpochs,2)
+                                    targetEpochs{subjIndex_in,plus}=struct();
                                 end
                end
                           
@@ -374,7 +392,7 @@ end
 
 for e=1:length(segment)
     
-    childNode = uitreenode('v0','dummy', ['Epoch_' num2str(e)], [], 0);
+    childNode = eeglink_legacy_treenode('dummy', ['Epoch_' num2str(e)], [], 0);
     [I] = imread('Icons/javaImage_eeg.png');
     javaImage_eeg = im2java(I);
     childNode.setIcon(javaImage_eeg);
@@ -387,7 +405,25 @@ for e=1:length(segment)
 end
 end
 
+% Persist epochs in the correct EEGLINK container.
+if usePreprocessedSource
+    allepochs_preprocessed = targetEpochs;
+else
+    allepochs = targetEpochs;
+end
+
+% Keep the main EEGLINK workspace visible and reveal the newly created
+% epoch branch immediately after segmentation.
+try
+    if ~isempty(segment)
+        firstEpoch=node_in.getFirstChild;
+        if ~isempty(firstEpoch), tree.setSelectedNode(firstEpoch); end
+    end
+catch
+end
+try, eeglink_focus_main(); catch, end
 closereq;
+try, eeglink_focus_main(); catch, end
 
 
 % --- Executes on button press in pushbutton10.

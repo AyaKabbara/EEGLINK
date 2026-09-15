@@ -45,6 +45,9 @@ end
 
 % --- Executes just before Form_calculateNoiseCov is made visible.
 function Form_calculateNoiseCov_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
+eeglink_apply_modern_style(hObject);
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
@@ -65,13 +68,14 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
+            set(field,'FontUnits','points');
 
         catch
         end
     end
 % Update handles structure
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
 
 global EEG_in;
 global subjIndex_in;
@@ -80,11 +84,9 @@ EEG_in = varargin{1};
 subjIndex_in= varargin{2};
 parentnode=varargin{3};
 
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes1);
-imshow(YourImage)
+try, set(handles.axes1,'Visible','off'); catch, end
 % Make the GUI modal
-set(handles.figure1,'WindowStyle','modal')
+set(handles.figure1,'WindowStyle','normal')
 set(handles.figure1, 'Name', 'Calculate Noise covariance matrix');
 
 nEnd=size(EEG_in.data,2);
@@ -93,6 +95,7 @@ set(handles.end_edit,'String',num2str(nEnd));
 
 % Callback function definition
 % UIWAIT makes Form_New wait for user response (see UIRESUME)
+try, set(handles.figure1,'Visible','on'); drawnow; catch, end
 uiwait(handles.figure1);
 
 % jb = javax.swing.JButton;
@@ -297,7 +300,7 @@ else
       msgbox('Done!');     
 
             if(create)
-                childNode = uitreenode('v0','dummy', 'Noise covariance matrix', [], 0);
+                childNode = eeglink_legacy_treenode('dummy', 'Noise covariance matrix', [], 0);
                 [I] = imread('Icons/icon_conn.png');
                 javaImage_eeg = im2java(I);
                 childNode.setIcon(javaImage_eeg);

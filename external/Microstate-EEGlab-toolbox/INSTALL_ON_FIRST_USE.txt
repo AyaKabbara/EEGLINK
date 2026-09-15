@@ -1,0 +1,1 @@
+This folder is populated automatically by EEGLINK on first use if the toolbox is not already available.

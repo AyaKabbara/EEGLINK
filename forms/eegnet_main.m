@@ -1,4 +1,11 @@
 function varargout = eegnet_main(varargin)
+% Ensure the repository root and helper folders are available even when
+% eegnet_main is launched directly.
+rootDir = fileparts(fileparts(mfilename('fullpath')));
+if exist(fullfile(rootDir,'eeglink_setup.m'),'file')
+    addpath(rootDir);
+    eeglink_setup();
+end
 % eegnet_main MATLAB code for eegnet_main.fig
 %      eegnet_main, by `````itself, creates a new eegnet_main or raises the existing
 %      singleton*.
@@ -46,6 +53,8 @@ end
 
 % --- Executes just before eegnet_main is made visible.
 function eegnet_main_OpeningFcn(hObject, eventdata, handles, varargin)
+% EEGLINK_ANTIFLICKER: keep legacy GUIDE geometry hidden while the modern layout is applied.
+try, set(hObject,'Visible','off'); catch, end
 % This function has no output args, see OutputFcn.
 % hObject    handle to figure
 % eventdata  reserved - to be defined in a future version of MATLAB
@@ -56,7 +65,25 @@ import javax.swing.tree.*;
 % Choose default command line output for eegnet_main
 handles.output = hObject;
 % Update handles structure
+eeglink_layout_main(hObject);
+
+% R2026a publication UI: final Help menu labels and project links.
+try, set(handles.team_mb,'Label','About & Credits'); catch, end
+try, set(handles.site_mb,'Label','GitHub Repository'); catch, end
+try
+    oldDoc = findall(handles.help_mb,'Type','uimenu','Tag','eeglink_documentation_menu');
+    if isempty(oldDoc)
+        uimenu(handles.help_mb,'Label','Documentation','Tag','eeglink_documentation_menu', ...
+            'Callback',@(~,~) web('https://github.com/AyaKabbara/EEGLINK/wiki','-browser'));
+    end
+catch
+end
+
 guidata(hObject, handles);
+try, eeglink_autofit_gui(hObject); catch, end
+% R2026a: GUIDE figures are more reliable for embedded modern UI controls
+% when opened as normal windows rather than the R2025a+ default docked style.
+try, set(handles.figure1,'WindowStyle','normal'); catch, end
 movegui(handles.figure1,'center')  
 
 fn = fieldnames(handles);
@@ -69,8 +96,7 @@ fn = fieldnames(handles);
         catch
         end
         try
-            set(field,'FontUnits', 'normalized');
-
+            set(field,'FontUnits','points');
         catch
         end
     end
@@ -152,68 +178,226 @@ set(info_panel,'Visible','off');
 javaImage_database = im2java(I);
 [I] = imread('Icons/subj_navy.png');
 
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes2);
-% imshow(myImage);
-imshow(YourImage)
+% Legacy decorative image removed in R2026a layout.
 set(handles.figure1, 'Name', 'EEGLink');
 uistack(handles.figure1,'top');
+try, eeglink_autofit_gui(handles.figure1); catch, end
 
-[YourImage, ~, ImageAlpha] = imread('Icons/panel_data.png');
-axes(handles.axes7);
+% Legacy decorative image removed in R2026a layout.
 
-% imshow(myImage);
-imshow(YourImage)
+% Legacy decorative image removed in R2026a layout.
 
-[YourImage, ~, ImageAlpha] = imread('Icons/panel_view.png');
-axes(handles.axes8);
-
-% imshow(myImage);
-imshow(YourImage)
-
-[YourImage, ~, ImageAlpha] = imread('Icons/panel_info.png');
-axes(handles.axes9);
-% imshow(myImage);
-imshow(YourImage)
+% Legacy decorative image removed in R2026a layout.
 
 javaImage_subj = im2java(I);
-rootNode = uitreenode('v0','root', 'Subjects',[], 0);
+rootNode = eeglink_legacy_treenode('root', 'Subjects',[], 0);
 rootNode.setIcon(javaImage_database);  
 % set treeModel
-treeModel = DefaultTreeModel( rootNode );
+treeModel = EEGLinkTreeModel( rootNode );
  
 % create the tree
 parent_tree=handles.uipanel4;
-[tree, container] = uitree('v0', 'Root','Subjects', 'Parent',parent_tree); % Parent is ignored
+[tree, container] = eeglink_legacy_uitree( 'Root','Subjects', 'Parent',parent_tree); % Parent is ignored
 set(container, 'Parent', parent_tree);  
 % tree.getTree.setBackground(java.awt.Color(0.94,0.94,0.94));
 tree.setModel( treeModel );
-% some layout
-set(tree,'Units', 'normalized', 'position', [0.04 0.0000001 0.92 0.89]);
-
-drawnow;
-% uistack(tree, 'top');
+tree.UI.Parent=parent_tree;
+eeglink_fit_tree_to_panel(tree,parent_tree);
+try
+    set(parent_tree,'SizeChangedFcn',@(src,evt)eeglink_fit_tree_to_panel(tree,src));
+catch
+end
+try, uistack(tree.UI,'top'); catch, end
 tree.setSelectedNode(rootNode );
-% we often rely on the underlying java tree
-jtree = handle(tree.getTree,'CallbackProperties');
-% set(jtree,'Opaque',0)
-set(jtree, 'MousePressedCallback', @mousePressedCallback);
-% Prepare the context menu (note the use of HTML labels)
-jmenu = javax.swing.JPopupMenu;
-% set(jtree,'Background',javax.swing.plaf.ColorUIResource(0.3,0.3,0.3))
+try, expand(rootNode.UI); catch, end
+% R2026a: use a native MATLAB context menu.  The old Java JTree/JPopupMenu
+% callbacks no longer fire for the modern uitree.  Context menus on trees are
+% supported directly and expose the right-clicked TreeNode.
+try
+    figTree = ancestor(tree.UI,'figure');
+    cmTree = uicontextmenu(figTree);
+    cmTree.ContextMenuOpeningFcn = @(src,evt)modernTreeContextMenu(src,evt,tree);
+    tree.UI.ContextMenu = cmTree;
+catch ME
+    warning('EEGLINK:TreeContextMenu','Could not initialize tree context menu: %s',ME.message);
+end
 
-drawnow;
+% Final layout must run after the modern tree exists.
+try
+    eeglink_layout_main(hObject,tree);
+catch
+end
 
-set(jtree, 'MousePressedCallback', {@mousePressedCallback,jmenu});
-% Set the mouse-press callback
-set(jtree, 'MouseClickedCallback', {@mouseClickedCallback,jmenu});
-load('data/GlobalData.mat');
+% Restore the original LEFT-click behaviour through the compatibility shim.
+% This updates the signal and information panels when the selected tree node
+% changes; Pass 8 restored right-click only.
+try
+    jtreeCompat = tree.getTree;
+    set(jtreeCompat,'MouseClickedCallback',{@mouseClickedCallback,[]});
+catch ME
+    warning('EEGLINK:TreeLeftClick','Could not initialize tree left-click callback: %s',ME.message);
+end
+
+% Apply the plain R2026a layout after the modern tree exists.
+try, eeglink_ui_main_v25(handles,tree); catch ME, warning('EEGLINK:MainLayout','%s',ME.message); end
+try, set(handles.figure1,'Visible','on'); drawnow; catch, end
+
+% Load Brainstorm-compatible global MRI state when available.
+% GlobalData.mat is not required for the main EEGLINK GUI; it is used
+% later by MRI/FreeSurfer normalization routines.
+rootDir = getappdata(0, 'EEGLINK_ROOT');
+if isempty(rootDir) || ~isfolder(rootDir)
+    rootDir = fileparts(fileparts(mfilename('fullpath')));
+end
+globalDataFile = fullfile(rootDir, 'data', 'GlobalData.mat');
+if isfile(globalDataFile)
+    S = load(globalDataFile);
+    if isfield(S, 'GlobalData')
+        GlobalData = S.GlobalData;
+    else
+        fn = fieldnames(S);
+        if ~isempty(fn)
+            GlobalData = S.(fn{1});
+        else
+            GlobalData = struct('Mri', struct([]));
+        end
+    end
+else
+    GlobalData = struct('Mri', struct([]));
+    warning('EEGLINK:MissingGlobalData', ...
+        ['data/GlobalData.mat was not found. The main GUI can run, but ' ...
+         'MRI/FreeSurfer normalization features that depend on this Brainstorm state may be unavailable until the EEGLINK data package is restored.']);
+end
 uistack(handles.figure1,'top');
 
 function New_callback(jButtonNew, eventData)
     % The following comments refer to the case of Alt-Shift-b
     Form_New();
     
+function modernTreeContextMenu(cm,eventData,tree)
+% Native R2026a context menu for the EEGLINK database tree.
+% Recreates the actions that were previously implemented with Java Swing.
+try
+    delete(cm.Children);
+catch
+end
+
+node = [];
+try
+    uiNode = eventData.InteractionInformation.Node;
+    if ~isempty(uiNode) && isprop(uiNode,'NodeData')
+        node = uiNode.NodeData;
+    end
+catch
+end
+if isempty(node) || ~isa(node,'EEGLinkTreeNode')
+    try, cm.Visible = 'off'; catch, end
+    return;
+end
+
+% Keep right-clicked node selected, matching the old JTree behavior.
+try, tree.setSelectedNode(node); catch, end
+nodeName = char(node.getName);
+
+% Root/database actions
+if strcmp(nodeName,'Subjects') || strcmp(nodeName,'Database')
+    uimenu(cm,'Text','Preprocess','MenuSelectedFcn',@(s,e)Preprocess_manysubjects(s,e,node,[]));
+    uimenu(cm,'Text','Reconstruct sources','MenuSelectedFcn',@(s,e)Reconstruct_manysubjects(s,e,node,[]));
+    uimenu(cm,'Text','Compute connectivity','MenuSelectedFcn',@(s,e)Connectivity_manysubjects(s,e,node,[]));
+    return;
+end
+
+% Subject actions
+if startsWith(nodeName,'S_')
+    uimenu(cm,'Text','Import EEG','MenuSelectedFcn',@(s,e)Import_EEG(s,e,node,[]));
+    uimenu(cm,'Text','Preprocessing','MenuSelectedFcn',@(s,e)Preprocess_segments(s,e,node,[]));
+    uimenu(cm,'Text','Reconstruct sources','MenuSelectedFcn',@(s,e)Reconstruct_segments(s,e,node,[]));
+    uimenu(cm,'Text','Compute connectivity','MenuSelectedFcn',@(s,e)Connectivity_segments(s,e,node,[]));
+    uimenu(cm,'Text','Delete subject','Separator','on','MenuSelectedFcn',@(s,e)Delete_subject(s,e,node));
+    return;
+end
+
+if strcmp(nodeName,'Noise covariance matrix')
+    uimenu(cm,'Text','Plot matrix','MenuSelectedFcn',@(s,e)Plot_matrix(s,e,node));
+    return;
+end
+
+bands = {'Alpha','Delta','Theta','Beta','Gamma','Broadband','Custom'};
+
+if any(strcmp(nodeName,bands))
+    uimenu(cm,'Text','Plot matrix','MenuSelectedFcn',@(s,e)Plot_matrix(s,e,node));
+    uimenu(cm,'Text','Visualize network','MenuSelectedFcn',@(s,e)Plot_network(s,e,node));
+    uimenu(cm,'Text','Quantify graph','MenuSelectedFcn',@(s,e)Plot_graph(s,e,node));
+    uimenu(cm,'Text','Save Matrix (.mat)','Separator','on','MenuSelectedFcn',@(s,e)save_clicked(s,e,node));
+    return;
+end
+
+if strcmp(nodeName,'Connectivity')
+    uimenu(cm,'Text','Delete all connectivity matrices','MenuSelectedFcn',@(s,e)delete_clicked(s,e,node));
+    return;
+end
+
+if strcmp(nodeName,'EEG_preprocessed')
+    uimenu(cm,'Text','Divide into epochs','MenuSelectedFcn',@(s,e)Segment_EEG(s,e,node));
+    uimenu(cm,'Text','Plot in a new window','MenuSelectedFcn',@(s,e)Plot_new_window(s,e,node));
+    uimenu(cm,'Text','Use this for noise covariance calculation','MenuSelectedFcn',@(s,e)NoiseCovariance_calculation(s,e,node));
+    uimenu(cm,'Text','Reconstruct sources','MenuSelectedFcn',@(s,e)Reconstruct_sources(s,e,node));
+    uimenu(cm,'Text','Quality of the preprocessing','MenuSelectedFcn',@(s,e)Info_preprocessing(s,e,node));
+    uimenu(cm,'Text','Save preprocessed EEG (.mat)','MenuSelectedFcn',@(s,e)save_clicked(s,e,node));
+    uimenu(cm,'Text','Delete preprocessed EEG','Separator','on','MenuSelectedFcn',@(s,e)Delete_EEG(s,e,node));
+    return;
+end
+
+if strcmp(nodeName,'EEG')
+    uimenu(cm,'Text','Pre-process EEG','MenuSelectedFcn',@(s,e)PreProcess_EEG(s,e,node));
+    uimenu(cm,'Text','Plot in a new window','MenuSelectedFcn',@(s,e)Plot_new_window(s,e,node));
+    uimenu(cm,'Text','Divide into epochs','MenuSelectedFcn',@(s,e)Segment_EEG(s,e,node));
+    uimenu(cm,'Text','Use for noise covariance calculation','MenuSelectedFcn',@(s,e)NoiseCovariance_calculation(s,e,node));
+    uimenu(cm,'Text','Reconstruct sources','MenuSelectedFcn',@(s,e)Reconstruct_sources(s,e,node));
+    uimenu(cm,'Text','Delete EEG','Separator','on','MenuSelectedFcn',@(s,e)Delete_EEG(s,e,node));
+    return;
+end
+
+if startsWith(nodeName,'Epoch_')
+    % If the epoch already comes from EEG_preprocessed, it is already clean.
+    % Otherwise use the modern EEGLAB + ICLabel preprocessing form.
+    try
+        epochParentName = char(node.getParent.getName);
+    catch
+        epochParentName = '';
+    end
+    if ~strcmp(epochParentName,'EEG_preprocessed')
+        uimenu(cm,'Text','Pre-process epoch','MenuSelectedFcn',@(s,e)PreProcess_EEG(s,e,node));
+    end
+    uimenu(cm,'Text','Plot in a new window','MenuSelectedFcn',@(s,e)Plot_new_window(s,e,node));
+    uimenu(cm,'Text','Use for noise covariance calculation','MenuSelectedFcn',@(s,e)NoiseCovariance_calculation(s,e,node));
+    uimenu(cm,'Text','Reconstruct sources','MenuSelectedFcn',@(s,e)Reconstruct_sources(s,e,node));
+    uimenu(cm,'Text','Save epoch (.mat)','MenuSelectedFcn',@(s,e)save_clicked(s,e,node));
+    uimenu(cm,'Text','Delete epoch','Separator','on','MenuSelectedFcn',@(s,e)Delete_segment(s,e,node));
+    return;
+end
+
+if startsWith(nodeName,'Preprocessed')
+    uimenu(cm,'Text','Plot in a new window','MenuSelectedFcn',@(s,e)Plot_new_window(s,e,node));
+    uimenu(cm,'Text','Use for noise covariance calculation','MenuSelectedFcn',@(s,e)NoiseCovariance_calculation(s,e,node));
+    uimenu(cm,'Text','Reconstruct sources','MenuSelectedFcn',@(s,e)Reconstruct_sources(s,e,node));
+    uimenu(cm,'Text','Quality of the preprocessing','MenuSelectedFcn',@(s,e)Info_preprocessing(s,e,node));
+    uimenu(cm,'Text','Save preprocessed epoch (.mat)','MenuSelectedFcn',@(s,e)save_clicked(s,e,node));
+    uimenu(cm,'Text','Delete epoch','Separator','on','MenuSelectedFcn',@(s,e)Delete_pre_segment(s,e,node));
+    return;
+end
+
+if startsWith(nodeName,'Reconstructed')
+    uimenu(cm,'Text','Plot in a new window','MenuSelectedFcn',@(s,e)Plot_new_window(s,e,node));
+    uimenu(cm,'Text','Compute connectivity','MenuSelectedFcn',@(s,e)Compute_connectivity(s,e,node));
+    uimenu(cm,'Text','Save reconstructed signals (.mat)','MenuSelectedFcn',@(s,e)save_clicked(s,e,node));
+    uimenu(cm,'Text','Delete','Separator','on','MenuSelectedFcn',@(s,e)delete_clicked(s,e,node));
+    return;
+end
+
+% No actions for this node type.
+try, cm.Visible = 'off'; catch, end
+
 function mousePressedCallback(hTree, eventData, jmenu)
    if eventData.isMetaDown  % right-click is like a Meta-button
       % Get the clicked node 
@@ -371,7 +555,7 @@ jmenu.add(menuItem5);
 % %              A menu for a subject
           else
            
-             if(strcmp(nodeName(1:6),'Epoch_'))
+             if(startsWith(nodeName,'Epoch_'))
              menuItem1 = javax.swing.JMenuItem('Pre-process epoch');
              menuItem2 = javax.swing.JMenuItem('Plot in a new window');
              menuItem3 = javax.swing.JMenuItem('Use for noise covariance calculation');
@@ -399,7 +583,7 @@ jmenu.add(menuItem5);
 % %              A menu for a subject
              else
       
-             if(strcmp(nodeName(1:12),'Preprocessed'))
+             if(startsWith(nodeName,'Preprocessed Epoch_'))
              menuItem1 = javax.swing.JMenuItem('Plot in a new window');
              menuItem2 = javax.swing.JMenuItem('Use for noise covariance calculation');
              menuItem3 = javax.swing.JMenuItem('Reconstruct sources');  
@@ -610,7 +794,7 @@ if(strcmp(nodeName,'Delta'))||(strcmp(nodeName,'Theta'))||(strcmp(nodeName,'Alph
            
           else
          
-         if(strcmp(nodeName(1:6),'Epoch_'))
+         if(startsWith(nodeName,'Epoch_'))
              subjectParent=node.getParent;
              subjectParent=subjectParent.getParent;
              subjectname=char(subjectParent.getName);
@@ -624,7 +808,7 @@ if(strcmp(nodeName,'Delta'))||(strcmp(nodeName,'Theta'))||(strcmp(nodeName,'Alph
              uisave('data');
          else
          
-             if(strcmp(nodeName(1:12),'Preprocessed'))
+             if(startsWith(nodeName,'Preprocessed Epoch_'))
              subjectParent=node.getParent;
              subjectParent=subjectParent.getParent;
              subjectParent=subjectParent.getParent;
@@ -1082,54 +1266,81 @@ treeModel.removeNodeFromParent( node_in );
 
 
 function Info_preprocessing(hObject, eventData,node)
-   
-global alleegs;
 global allsubjects;
 global alleegs_preprocessed;
-global allepochs;
 global allepochs_preprocessed;
-global allepochs_preprocessed_interp;
-global alleegs_preprocessed_interp;
 
-node_in=node;
 nodeName = char(node.getName);
+EEG = [];
+subjectname = '';
+subjIndex = [];
+epochIndex = [];
 
-          if(strcmp(nodeName,'EEG_preprocessed'))
-             subjectParent=node.getParent;
-             subjectname=char(subjectParent.getName);
-             subjectname=subjectname(3:end);
-% %          index of the subject to show its eeg in the figure
-             subjIndex=find(strcmp(allsubjects.names, subjectname));
-%              pathfile= allsubjects.paths{subjIndex};
-             percInterp=alleegs_preprocessed_interp{subjIndex};
-           
-          else
-         
-   
-         
-             if(strcmp(nodeName(1:12),'Preprocessed'))
-             subjectParent=node.getParent;
-             subjectParent=subjectParent.getParent;
-             subjectParent=subjectParent.getParent;
-             subjectname=char(subjectParent.getName);
-             subjectname=subjectname(3:end);
-% %          index of the subject to show its eeg in the figure
-             subjIndex=find(strcmp(allsubjects.names, subjectname));
-%              pathfile= allsubjects.paths{subjIndex};
-             number=str2num(nodeName(20:end));
-             percInterp=allepochs_preprocessed_interp{subjIndex,number};
-             
-             end
-            
-          end 
-          
-          perc=percInterp*100;
-          if(percInterp>0.15)
-msgbox(['The percentage of interpolation is greater than 15% (' num2str(perc) '%)']);
-          else              
-    msgbox(['The percentage of interpolation is lower than 15% (' num2str(perc) '%)']);
-          end
-  
+try
+    if strcmp(nodeName,'EEG_preprocessed')
+        subjectNode = node.getParent;
+        subjectname = char(subjectNode.getName);
+        subjectname = erase(subjectname,'S_');
+        subjIndex = find(strcmp(allsubjects.names,subjectname),1);
+        if ~isempty(subjIndex) && numel(alleegs_preprocessed)>=subjIndex
+            EEG = alleegs_preprocessed{subjIndex};
+        end
+    elseif startsWith(nodeName,'Preprocessed') || startsWith(nodeName,'Epoch_')
+        % Walk upward to subject and recover the epoch number from node or parent.
+        cur = node;
+        while ~isempty(cur)
+            nm = char(cur.getName);
+            tok = regexp(nm,'Epoch[_ ]?(\d+)','tokens','once');
+            if isempty(epochIndex) && ~isempty(tok)
+                epochIndex = str2double(tok{1});
+            end
+            if startsWith(nm,'S_')
+                subjectname = nm(3:end);
+                break;
+            end
+            cur = cur.getParent;
+        end
+        subjIndex = find(strcmp(allsubjects.names,subjectname),1);
+        if ~isempty(subjIndex) && ~isempty(epochIndex) && ...
+                size(allepochs_preprocessed,1)>=subjIndex && ...
+                size(allepochs_preprocessed,2)>=epochIndex
+            EEG = allepochs_preprocessed{subjIndex,epochIndex};
+        end
+    end
+
+    if isempty(EEG) || ~isstruct(EEG)
+        msgbox('No preprocessing quality information is available for this dataset.', ...
+            'EEGLINK preprocessing quality');
+        return;
+    end
+
+    badCount = 0;
+    removedICs = [];
+    if isfield(EEG,'etc') && isfield(EEG.etc,'eeglink_preprocessing')
+        P = EEG.etc.eeglink_preprocessing;
+        if isfield(P,'bad_channels'), badCount = numel(P.bad_channels); end
+        if isfield(P,'removed_ICs'), removedICs = P.removed_ICs; end
+    end
+
+    % Estimate interpolation percentage from original channel count.
+    originalN = EEG.nbchan;
+    if isfield(EEG,'etc') && isfield(EEG.etc,'eeglink_preprocessing') && ...
+            isfield(EEG.etc.eeglink_preprocessing,'bad_channels')
+        originalN = EEG.nbchan; % after interpolation nbchan is restored
+    end
+    perc = 100 * badCount / max(1,originalN);
+
+    msgbox(sprintf(['Preprocessing quality\n\n' ...
+        'Interpolated/bad channels: %d of %d (%.1f%%)\n' ...
+        'Removed ICs: %d'], ...
+        badCount,originalN,perc,numel(removedICs)), ...
+        'EEGLINK preprocessing quality');
+
+catch ME
+    msgbox(sprintf('Preprocessing information could not be displayed:\n%s',ME.message), ...
+        'EEGLINK preprocessing quality');
+end
+
 function mouseClickedCallback(hTree, eventData, jmenu)
    
 global fig1;
@@ -1157,7 +1368,11 @@ global opaque;
       clickY = eventData.getY;
       jtree = eventData.getSource;
       treePath = jtree.getPathForLocation(clickX, clickY);
-      set(label_time,'Visible','off');
+      if isempty(treePath), return; end
+      % Publication UI freeze: every selection owns its visualization.
+      % Remove sliders/colorbars left by the previously selected node.
+      try, eeglink_clear_visualization_controls(plotting_panel,fig1); catch, end
+      try, set(label_time,'Visible','off'); catch, end
 
       try
          % Modify the context menu or some other element
@@ -1168,6 +1383,37 @@ global opaque;
          node = treePath.getLastPathComponent;
 %          prop=get(node);
          nodeName = char(node.getName);
+
+         % R2026a compatibility: clicking a subject should immediately show
+         % that subject's EEG (when imported) and refresh the Information
+         % panel.  Without the old Java click callback the display remained
+         % stuck on the previously selected subject.
+         if startsWith(nodeName,'S_')
+             subjectname = nodeName(3:end);
+             subjIndex = find(strcmp(allsubjects.names,subjectname),1);
+             if ~isempty(subjIndex) && numel(alleegs) >= subjIndex && ...
+                     ~isempty(alleegs{subjIndex}) && isstruct(alleegs{subjIndex}) && ...
+                     isfield(alleegs{subjIndex},'data')
+                 EEG = alleegs{subjIndex};
+                 ViewSignal(EEG.data,fig1,plotting_panel);
+                 if isfield(EEG,'srate'), sr=EEG.srate; else, sr=NaN; end
+                 WriteInfo(EEG.data,sr,subjectname,info_panel,1);
+             else
+                 % Do not leave another subject's information on screen.
+                 try, delete(findall(info_panel,'Tag','EEGLINK_InfoText')); catch, end
+                 try
+                     set(info_panel,'Visible','on');
+                     uicontrol('Parent',info_panel,'Style','text','Tag','EEGLINK_InfoText', ...
+                         'Units','normalized','Position',[0.04 0.05 0.92 0.90], ...
+                         'String',sprintf('Subject name: %s\nEEG: not imported',subjectname), ...
+                         'HorizontalAlignment','left','FontUnits','points','FontSize',9, ...
+                         'BackgroundColor',get(info_panel,'BackgroundColor'));
+                 catch
+                 end
+             end
+             drawnow limitrate;
+             return;
+         end
          
           if(strcmp(nodeName,'Delta'))||(strcmp(nodeName,'Theta'))||(strcmp(nodeName,'Alpha'))||(strcmp(nodeName,'Beta'))||(strcmp(nodeName,'Gamma'))||(strcmp(nodeName,'Custom'))||(strcmp(nodeName,'Broadband'))
                  band = char(node.getName);
@@ -1254,76 +1500,50 @@ end
                  end
                 
 
+                % Publication-clean static connectivity view. Reset the axes so
+                % labels/annotations from the previously selected object cannot leak
+                % into this matrix (e.g. legacy text below the axes).
+                try, cla(fig1,'reset'); catch, cla(fig1); end
                 imagesc(fig1,mat);
-                
-                axes(fig1) %select the current axes, the h holds the han
+                axis(fig1,'image');
+                grid(fig1,'off');
+                colormap(fig1,parula(256));
+                colorbar(fig1);
 
-% Set where ticks will be
-xticks(1:size(mat,2));
-yticks(1:size(mat,2));
+                % Dense 68/148/210 atlas labels are unreadable in the main view.
+                % Keep the overview clean with sparse numeric ROI indices; atlas
+                % identity remains available from the project/database context.
+                nRoi=size(mat,2);
+                stride=max(1,ceil(nRoi/8));
+                tickIdx=unique([1:stride:nRoi nRoi]);
+                set(fig1,'XTick',tickIdx,'YTick',tickIdx, ...
+                    'XTickLabel',string(tickIdx),'YTickLabel',string(tickIdx), ...
+                    'FontName','Segoe UI','FontSize',9,'Box','off','TickDir','out');
+                xlabel(fig1,'ROI index','FontName','Segoe UI','FontSize',10);
+                ylabel(fig1,'ROI index','FontName','Segoe UI','FontSize',10);
+                title(fig1,sprintf('%s static connectivity',band), ...
+                    'FontName','Segoe UI','FontSize',11,'FontWeight','bold');
 
-if(size(mat,2)==68)
-load('data/visualization/desikan/desikan_labels.mat')
-load('data/visualization/desikan/lobe_colors.mat')
-
-else
-    if(size(mat,2)==148)
-        load('data/visualization/destrieux/destrieux_labels.mat')
-        load('data/visualization/destrieux/lobe_colors.mat')
-
-    else
-                load('data/visualization/brainnetome/brainnetome_labels.mat')
-                        load('data/visualization/brainnetome/lobe_colors.mat')
-
-    end
-end
- 
-
-ticklabels = get(gca,'XTickLabel');
-% prepend a color for each tick label
-for i = 1:length(ticklabels)
-    ticklabels_new{i} = ['\color{' colors{i} '}' scout_labels{i}];
-end
-yticklabels(scout_labels)
-set(gca, 'XTickLabel', ticklabels_new);
-set(gca, 'YTickLabel', ticklabels_new);
-
-xtickangle(90)
-set(gca,'FontSize',7)
-
-% Set TickLabels;
-
-                colorbar
-                set(opaque,'Visible','on');
-                set(plotting_panel,'Visible','on');
+                % Static matrices need no navigation controls, but the plotting
+                % panel itself must remain visible because fig1 is its child.
+                % Hide only legacy overlays and dynamic-slider widgets.
+                try, set(plotting_panel,'Visible','on'); catch, end
+                try, set(opaque,'Visible','off'); catch, end
+                try, set(label_time,'Visible','off'); catch, end
+                try, delete(findall(plotting_panel,'Tag','EEGLINK_DYN_SLIDER')); catch, end
+                try, set(fig1,'Visible','on','Units','normalized','Position',[0.10 0.12 0.76 0.78]); catch, end
                 try
-                jRangeSlider.setVisible(false);
+                    jRangeSlider.setVisible(false);
                 catch
                 end
                 try
-                jSlider.setVisible(false);
+                    jSlider.setVisible(false);
                 catch
                 end
-                    set(opaque,'Visible','on');
-            
-                grid on
-                axis tight
-
-                ylabel('ROIs','FontSize', 12);
-                xlabel('ROIs','FontSize', 12);
                 % % number of samples, pathfile
-                set(info_panel,'Visible','on');
-                jLabel = javaObjectEDT(javax.swing.JLabel(['<html><body style="background-color:rgb(240, 240, 240); color:rgb(33, 45, 107);"> <div align=left> <u> Subject name: </u></i>' subjectname '<BR>  <u> Type: </i></u>' 'Static connectivity matrix' '<BR>  <u> Number of ROIs: </i></u>' num2str(size(mat,2)) '<BR></body></div>']));
-                [hjLabel, hContainer] = javacomponent(jLabel, [0,0,0,0], info_panel);
-                set(hContainer, 'Units','norm', 'Pos',[0,0,1,1],'BackgroundColor',javax.swing.plaf.ColorUIResource(0.94,0.94,0.94))
-                % Make the label (and its internal container) transparent
-                jLabel.setOpaque(false)  % the label control itself
-                % Align the label
-                jLabel.setVerticalAlignment(jLabel.CENTER);
-                jLabel.setHorizontalAlignment(jLabel.LEFT);
-                % Add 6-pixel top border padding and repaint the label
-                % jLabel.setBorder(javax.swing.BorderFactory.createEmptyBorder(6,0,0,0));
-                jLabel.repaint;
+                eeglink_write_info_panel(info_panel, ...
+                    {'Subject','Type','Number of ROIs'}, ...
+                    {subjectname,'Static connectivity matrix',num2str(size(mat,2))});
                  else
                      
                      
@@ -1346,10 +1566,28 @@ set(gca,'FontSize',7)
                   end
                   
                   
-                jSlider = javax.swing.JSlider;
-                jSlider=javacomponent(jSlider,[200,20,200,80],plotting_panel);
+                % Native MATLAB slider (R2026a-safe).  Avoid JAVACOMPONENT and
+                % reserve a clean bottom strip for dynamic-window navigation.
                 numberWindows=size(mat,1);
-                set(jSlider,'Background',javax.swing.plaf.ColorUIResource(0.94,0.94,0.94));
+                try, delete(findall(plotting_panel,'Tag','EEGLINK_DYN_SLIDER')); catch, end
+                try, set(fig1,'Units','normalized','Position',[0.10 0.23 0.76 0.66]); catch, end
+                try
+                    set(label_time,'Units','normalized','Position',[0.26 0.135 0.48 0.035], ...
+                        'HorizontalAlignment','center','FontName','Segoe UI','FontSize',10, ...
+                        'FontWeight','bold','BackgroundColor',[1 1 1]);
+                catch
+                end
+                jSlider=uicontrol('Parent',plotting_panel,'Style','slider','Units','normalized', ...
+                    'Position',[0.24 0.075 0.52 0.030],'Min',1,'Max',max(1,numberWindows), ...
+                    'Value',1,'Tag','EEGLINK_DYN_SLIDER','BackgroundColor',[0.96 0.97 0.99]);
+                uicontrol('Parent',plotting_panel,'Style','text','Units','normalized', ...
+                    'Position',[0.195 0.070 0.035 0.032],'String','1','Tag','EEGLINK_DYN_SLIDER', ...
+                    'FontName','Segoe UI','FontSize',9,'BackgroundColor',[1 1 1], ...
+                    'ForegroundColor',[0.35 0.40 0.48]);
+                uicontrol('Parent',plotting_panel,'Style','text','Units','normalized', ...
+                    'Position',[0.77 0.070 0.055 0.032],'String',num2str(numberWindows), ...
+                    'Tag','EEGLINK_DYN_SLIDER','FontName','Segoe UI','FontSize',9, ...
+                    'BackgroundColor',[1 1 1],'ForegroundColor',[0.35 0.40 0.48]);
    
 % %                 find initial time
          node = treePath.getLastPathComponent;
@@ -1421,68 +1659,38 @@ else
                 stepWindow= (All_time/numberWindows);
                 beginningTime=0;
                 endTime=stepWindow;
-                set(label_time,'String',['Corresponding time: [ ' num2str(beginningTime) '     ' num2str(endTime) ']']);
-                set(label_time,'Visible','on');
+                set(label_time,'String',sprintf('Time window: %.3f – %.3f s',beginningTime,endTime), ...
+                    'Visible','on','BackgroundColor',[1 1 1],'ForegroundColor',[0.20 0.25 0.32], ...
+                    'FontName','Segoe UI','FontSize',10,'FontWeight','bold');
 
-                set(jSlider, 'Value',1,'Maximum',numberWindows,'Minimum',1,'MajorTickSpacing',numberWindows/4, 'MinorTickSpacing',numberWindows/16, 'PaintTicks',true, 'PaintLabels',true,'Background',javax.swing.plaf.ColorUIResource(0.94,0.94,0.94),'MouseReleasedCallback',{@jSlider_change,mat,stepWindow,fig1,jSlider});
+                if numberWindows>1
+                    set(jSlider,'SliderStep',[1/(numberWindows-1), min(10/(numberWindows-1),1)]);
+                end
+                set(jSlider,'Callback',{@jSlider_change,mat,stepWindow,fig1,jSlider});
                 imagesc(fig1,squeeze(mat(1,:,:)));
                 axes(fig1) %select the current axes, the h holds the han
                 colorbar
 
-                % Set where ticks will be
-              xticks(1:size(mat,2));
-yticks(1:size(mat,2));
-
-if(size(mat,2)==68)
-load('data/visualization/desikan/desikan_labels.mat')
-load('data/visualization/desikan/lobe_colors.mat')
-
-else
-    if(size(mat,2)==148)
-        load('data/visualization/destrieux/destrieux_labels.mat')
-        load('data/visualization/destrieux/lobe_colors.mat')
-
-    else
-                load('data/visualization/brainnetome/brainnetome_labels.mat')
-                        load('data/visualization/brainnetome/lobe_colors.mat')
-
-    end
-end
- 
-
-ticklabels = get(gca,'XTickLabel');
-% prepend a color for each tick label
-for i = 1:length(ticklabels)
-    ticklabels_new{i} = ['\color{' colors{i} '}' scout_labels{i}];
-end
-yticklabels(scout_labels)
-set(gca, 'XTickLabel', ticklabels_new);
-set(gca, 'YTickLabel', ticklabels_new);
-
-
-xtickangle(90)
-set(gca,'FontSize',7)
-
-
+                % Dense atlas labels made the matrix unreadable (68/148/210 ROIs).
+                % Use sparse numeric ROI indices in the overview; the Database/Info
+                % panel still carries the atlas context.
+                nRoi=size(mat,2);
+                stride=max(1,ceil(nRoi/8));
+                tickIdx=unique([1:stride:nRoi nRoi]);
+                set(fig1,'XTick',tickIdx,'YTick',tickIdx, ...
+                    'XTickLabel',string(tickIdx),'YTickLabel',string(tickIdx), ...
+                    'FontName','Segoe UI','FontSize',9,'Box','off','TickDir','out');
+                axis(fig1,'image');
+                grid(fig1,'off');
+                xlabel(fig1,'ROI index','FontName','Segoe UI','FontSize',10);
+                ylabel(fig1,'ROI index','FontName','Segoe UI','FontSize',10);
+                title(fig1,sprintf('%s dynamic connectivity  •  window 1/%d',band,numberWindows), ...
+                    'FontName','Segoe UI','FontSize',11,'FontWeight','bold');
                 set(plotting_panel,'Visible','on');
-                grid on
-                axis tight
 
-                ylabel('ROIs','FontSize', 12);
-                xlabel('ROIs','FontSize', 12);
-                
-                set(info_panel,'Visible','on');
-                jLabel = javaObjectEDT(javax.swing.JLabel(['<html><body style="background-color:rgb(240, 240, 240); color:rgb(33, 45, 107);"> <div align=left> <u> Subject name: </u></i>' subjectname '<BR>  <u> Type: </i></u>' 'Dynamic connectivity matrix' '<BR>  <u> Number of ROIs: </i></u>' num2str(size(mat,2)) '<BR><u> Number of windows: </i></u>' num2str(size(mat,1)) '<BR></body></div>']));
-                [hjLabel, hContainer] = javacomponent(jLabel, [0,0,0,0], info_panel);
-                set(hContainer, 'Units','norm', 'Pos',[0,0,1,1],'BackgroundColor',javax.swing.plaf.ColorUIResource(0.94,0.94,0.94))
-                % Make the label (and its internal container) transparent
-                jLabel.setOpaque(false)  % the label control itself
-                % Align the label
-                jLabel.setVerticalAlignment(jLabel.CENTER);
-                jLabel.setHorizontalAlignment(jLabel.LEFT);
-                % Add 6-pixel top border padding and repaint the label
-                % jLabel.setBorder(javax.swing.BorderFactory.createEmptyBorder(6,0,0,0));
-                jLabel.repaint;
+                eeglink_write_info_panel(info_panel, ...
+                    {'Subject','Type','Number of ROIs','Number of windows'}, ...
+                    {subjectname,'Dynamic connectivity matrix',num2str(size(mat,2)),num2str(size(mat,1))});
 
                  end
           
@@ -1518,21 +1726,15 @@ set(gca,'FontSize',7)
             WriteInfo(EEG.data,EEG.srate,subjectname,info_panel,1)
          end
          
-         if(strcmp(nodeName(1:6),'Epoch_'))
-             subjectParent=node.getParent;
-             subjectParent=subjectParent.getParent;
-             subjectname=char(subjectParent.getName);
-             subjectname=subjectname(3:end);
-% %          index of the subject to show its eeg in the figure
-             subjIndex=find(strcmp(allsubjects.names, subjectname));
-%              pathfile= allsubjects.paths{subjIndex};
-             number=str2double(nodeName(7:end));
-             EEG=allepochs{subjIndex,number};
-            ViewSignal(EEG.data,fig1,plotting_panel)
-            WriteInfo(EEG.data,EEG.srate,subjectname,info_panel,1)
+         if(startsWith(nodeName,'Epoch_'))
+             % Epoch_n may belong either to raw EEG or EEG_preprocessed.
+             % Resolve from the parent branch so the correct container is used.
+             [EEG,subjIndex,subjectname,~,~]=eeglink_resolve_eeg_node(node); %#ok<ASGLU>
+             ViewSignal(EEG.data,fig1,plotting_panel)
+             WriteInfo(EEG.data,EEG.srate,subjectname,info_panel,1)
          else
          
-             if(strcmp(nodeName(1:12),'Preprocessed'))
+             if(startsWith(nodeName,'Preprocessed Epoch_'))
              subjectParent=node.getParent;
              subjectParent=subjectParent.getParent;
              subjectParent=subjectParent.getParent;
@@ -1618,54 +1820,36 @@ set(gca,'FontSize',7)
          
  function jSlider_change(hObj, EventData,mat,step,fig1,jSlider)
 global label_time;
-% Prop=get(jRangeSlider);
-% Define the window to plot, first, window= all the nb of samples
-win = get(jSlider, 'Value');
-% Plot the signal for the window chosen
+% Native slider values are continuous: snap to the closest valid window.
+win = max(1,min(size(mat,1),round(get(jSlider,'Value'))));
+try, set(jSlider,'Value',win); catch, end
+
 imagesc(fig1,squeeze(mat(win,:,:)));
-grid on
-axis tight
-ylabel('ROIs','FontSize', 12);
-xlabel('ROIs','FontSize', 12);
-colorbar;
-% Set where ticks will be
-xticks(1:size(mat,2));
-yticks(1:size(mat,2));
-
-if(size(mat,2)==68)
-load('data/visualization/desikan/desikan_labels.mat')
-load('data/visualization/desikan/lobe_colors.mat')
-
-else
-    if(size(mat,2)==148)
-        load('data/visualization/destrieux/destrieux_labels.mat')
-        load('data/visualization/destrieux/lobe_colors.mat')
-
-    else
-                load('data/visualization/brainnetome/brainnetome_labels.mat')
-                        load('data/visualization/brainnetome/lobe_colors.mat')
-
-    end
+axis(fig1,'image');
+grid(fig1,'off');
+try
+    cb=findall(ancestor(fig1,'figure'),'Type','ColorBar');
+    if isempty(cb), colorbar(fig1); end
+catch
+    colorbar(fig1);
 end
- 
 
-ticklabels = get(gca,'XTickLabel');
-% prepend a color for each tick label
-for i = 1:length(ticklabels)
-    ticklabels_new{i} = ['\color{' colors{i} '}' scout_labels{i}];
-end
-yticklabels(scout_labels)
-set(gca, 'XTickLabel', ticklabels_new);
-set(gca, 'YTickLabel', ticklabels_new);
-
-
-xtickangle(90)
-set(gca,'FontSize',7)
+nRoi=size(mat,2);
+stride=max(1,ceil(nRoi/8));
+tickIdx=unique([1:stride:nRoi nRoi]);
+set(fig1,'XTick',tickIdx,'YTick',tickIdx, ...
+    'XTickLabel',string(tickIdx),'YTickLabel',string(tickIdx), ...
+    'FontName','Segoe UI','FontSize',9,'Box','off','TickDir','out');
+xlabel(fig1,'ROI index','FontName','Segoe UI','FontSize',10);
+ylabel(fig1,'ROI index','FontName','Segoe UI','FontSize',10);
+title(fig1,sprintf('Dynamic connectivity  •  window %d/%d',win,size(mat,1)), ...
+    'FontName','Segoe UI','FontSize',11,'FontWeight','bold');
 
 beginningTime=step*(win-1);
-endTime=step*(win);
-set(label_time,'String',['Corresponding time: [ ' num2str(beginningTime) '     ' num2str(endTime) ']']);
-set(label_time,'Visible','on');
+endTime=step*win;
+set(label_time,'String',sprintf('Time window: %.3f – %.3f s',beginningTime,endTime), ...
+    'Visible','on','BackgroundColor',[1 1 1],'ForegroundColor',[0.20 0.25 0.32], ...
+    'FontName','Segoe UI','FontSize',10,'FontWeight','bold');
  
 function Plot_new_window(hObject, eventData,node)
      global allsubjects;       
@@ -1727,31 +1911,16 @@ global allepochs_preprocessed_src;
 %             WriteInfo(eegS,pathfile,subjectname,info_panel)
 
          else
-        if(strcmp(nodeName(1:6),'Epoch_'))
-% %              Plot EEG in a new window
-             subjectParent=node.getParent;
-            subjectParent=subjectParent.getParent;
-             subjectname=char(subjectParent.getName);
-             subjectname=subjectname(3:end);
-% %              index of the subject to show its eeg in the figure
-             subjIndex=find(strcmp(allsubjects.names, subjectname));
-             number=str2double(nodeName(7:end));
-              EEG=allepochs{subjIndex,number};   
-            f2=figure('Name',['View' nodeName 'for subject ' subjectname],'NumberTitle','off');
-            % Plot the signal
-            numberSamples=size(EEG.data,2);
-            plot(EEG.data(:,1:numberSamples)','color','k','linewidth',0.01);
-            grid on
-            axis tight
-            
-            ylabel('Averaged Value (uV)');
-            xlabel('Number of samples ');
-
-%             WriteInfo(eegS,pathfile,subjectname,info_panel)
-
+        if(startsWith(nodeName,'Epoch_'))
+             [EEG,subjIndex,subjectname,~,~]=eeglink_resolve_eeg_node(node); %#ok<ASGLU>
+             f2=figure('Name',['View ' nodeName ' for subject ' subjectname],'NumberTitle','off');
+             numberSamples=size(EEG.data,2);
+             plot(EEG.data(:,1:numberSamples)','color','k','linewidth',0.01);
+             grid on; axis tight;
+             ylabel('Averaged Value (uV)'); xlabel('Number of samples');
         else 
         
-        if(strcmp(nodeName(1:12),'Preprocessed'))
+        if(startsWith(nodeName,'Preprocessed Epoch_'))
              subjectParent=node.getParent;
              subjectParent=subjectParent.getParent;
              subjectParent=subjectParent.getParent;
@@ -2000,17 +2169,17 @@ xlabel('ROIs','FontSize', 12);
 xticks(1:size(mat,1));
 yticks(1:size(mat,1));
 if(size(mat,2)==68)
-load('data/visualization/desikan/desikan_labels.mat')
-load('data/visualization/desikan/lobe_colors.mat')
+load(eeglink_data_path('visualization/desikan/desikan_labels.mat'))
+load(eeglink_data_path('visualization/desikan/lobe_colors.mat'))
 
 else
     if(size(mat,2)==148)
-        load('data/visualization/destrieux/destrieux_labels.mat')
-        load('data/visualization/destrieux/lobe_colors.mat')
+        load(eeglink_data_path('visualization/destrieux/destrieux_labels.mat'))
+        load(eeglink_data_path('visualization/destrieux/lobe_colors.mat'))
 
     else
-                load('data/visualization/brainnetome/brainnetome_labels.mat')
-                        load('data/visualization/brainnetome/lobe_colors.mat')
+                load(eeglink_data_path('visualization/brainnetome/brainnetome_labels.mat'))
+                        load(eeglink_data_path('visualization/brainnetome/lobe_colors.mat'))
 
     end
 end
@@ -2445,27 +2614,13 @@ function NoiseCovariance_calculation(hObject, eventData,node)
 %             WriteInfo(eegS,pathfile,subjectname,info_panel)
 
          else
-        if(strcmp(nodeName(1:6),'Epoch_'))
-% %              Plot EEG in a new window
+        if(startsWith(nodeName,'Epoch_'))
+             [EEG,subjIndex,subjectname,~,~]=eeglink_resolve_eeg_node(node); %#ok<ASGLU>
              subjectParent=node.getParent;
-            subjectParent=subjectParent.getParent;
-             subjectname=char(subjectParent.getName);
-             subjectname=subjectname(3:end);
-% %              index of the subject to show its eeg in the figure
-             subjIndex=find(strcmp(allsubjects.names, subjectname));
-             number=str2double(nodeName(7:end));
-              EEG=allepochs{subjIndex,number};   
-            
-            numberSamples=size(EEG.data,2);
-            
-            
-           
-
-%             WriteInfo(eegS,pathfile,subjectname,info_panel)
-
+             numberSamples=size(EEG.data,2); %#ok<NASGU>
         else 
         
-        if(strcmp(nodeName(1:12),'Preprocessed'))
+        if(startsWith(nodeName,'Preprocessed Epoch_'))
              subjectParent=node.getParent;
              subjectParent=subjectParent.getParent;
              subjectParent=subjectParent.getParent;
@@ -2492,6 +2647,16 @@ function Reconstruct_sources(hObject, eventData,node)
      global alleegs_preprocessed;
      global allepochs_preprocessed;
      nodeName = char(node.getName);
+     if strcmp(nodeName,'EEG') || strcmp(nodeName,'EEG_preprocessed') || startsWith(nodeName,'Epoch_') || startsWith(nodeName,'Preprocessed Epoch_')
+         try
+             [EEG,subjIndex,~,~,~]=eeglink_resolve_eeg_node(node);
+             Form_inverseMethod(EEG,node,subjIndex);
+             return;
+         catch ME
+             errordlg(ME.message,'EEGLINK - Source reconstruction');
+             return;
+         end
+     end
      if(strcmp(nodeName,'EEG'))
 % %              Plot EEG in a new window
              subjectParent=node.getParent;
@@ -2527,7 +2692,7 @@ function Reconstruct_sources(hObject, eventData,node)
 %             WriteInfo(eegS,pathfile,subjectname,info_panel)
 
          else
-        if(strcmp(nodeName(1:6),'Epoch_'))
+        if(startsWith(nodeName,'Epoch_'))
 % %              Plot EEG in a new window
              subjectParent=node.getParent;
             subjectParent=subjectParent.getParent;
@@ -2547,7 +2712,7 @@ function Reconstruct_sources(hObject, eventData,node)
 
         else 
         
-        if(strcmp(nodeName(1:12),'Preprocessed'))
+        if(startsWith(nodeName,'Preprocessed Epoch_'))
              subjectParent=node.getParent;
              subjectParent=subjectParent.getParent;
              subjectParent=subjectParent.getParent;
@@ -2570,27 +2735,19 @@ function Reconstruct_sources(hObject, eventData,node)
     
     Form_inverseMethod(EEG,node,subjIndex);  
         
-  function PreProcess_EEG(hObject, eventData,node)
-     global allsubjects;  
-     global alleegs;
-     global paramss;
-     nodeName = char(node.getName);
-     subjectParent=node.getParent;
-     subjectname=char(subjectParent.getName);
-     subjectname=subjectname(3:end);
-% %              index of the subject to show its eeg in the figure
-     subjIndex=find(strcmp(allsubjects.names, subjectname));
-    % %  get eegS as EEGLAB STRUCT
-     EEG=alleegs{subjIndex};
-%     remove cmnts
-% %     if(strcmp(EEG.setname, subjectname))
-% % To ensure that it is the same subject in the eeglab structure
-% 1: set Default parameters for autpomagic, 2: run Automagic and get user parameters, 3: preprocess            
-% addpath(genpath('automagic-master'));   
-[params, Visparams, CVG]=tryDefaults();
-addpath(genpath('external/automagic-master'));
-settingsGUI(params, Visparams, CVG,EEG,subjectParent,subjIndex);  
-    
+  function PreProcess_EEG(~,~,node)
+% Modern EEGLINK preprocessing: EEGLAB + ICLabel, no Automagic.
+global tree;
+try
+    if nargin < 3 || isempty(node)
+        errordlg('Please select a subject or EEG node first.','EEGLINK');
+        return;
+    end
+    eeglink_preprocess_form(node, tree);
+catch ME
+    errordlg(sprintf('Could not open preprocessing:\n%s',ME.message),'EEGLINK');
+end
+
 function PreProcess_segment(hObject, eventData,node)
      global allsubjects;  
      global allepochs;
@@ -2610,22 +2767,40 @@ function PreProcess_segment(hObject, eventData,node)
 % % To ensure that it is the same subject in the eeglab structure
 % 1: set Default parameters for autpomagic, 2: run Automagic and get user parameters, 3: preprocess            
     [params, Visparams, CVG]=tryDefaults();
-    addpath(genpath('automagic-master'));
 
     settingsGUI(params, Visparams, CVG,EEG,node,subjIndex);        
 
 function Segment_EEG(hObject, eventData,node)
-     global allsubjects;  
+     global allsubjects;
      global alleegs;
+     global alleegs_preprocessed;
+
      nodeName = char(node.getName);
-     subjectParent=node.getParent;
-     subjectname=char(subjectParent.getName);
-     subjectname=subjectname(3:end);
-% %              index of the subject to show its eeg in the figure
-     subjIndex=find(strcmp(allsubjects.names, subjectname));
-    % %  get eegS as EEGLAB STRUCT
-    EEG=alleegs{subjIndex};
-    Form_segment(EEG,node,subjIndex);
+     subjectParent = node.getParent;
+     subjectname = char(subjectParent.getName);
+     subjectname = subjectname(3:end);
+     subjIndex = find(strcmp(allsubjects.names, subjectname),1);
+
+     if isempty(subjIndex)
+         errordlg('Could not identify the selected subject.','EEGLINK');
+         return;
+     end
+
+     if strcmp(nodeName,'EEG_preprocessed')
+         if numel(alleegs_preprocessed)<subjIndex || isempty(alleegs_preprocessed{subjIndex})
+             errordlg('No preprocessed EEG is available for this subject.','EEGLINK');
+             return;
+         end
+         EEG = alleegs_preprocessed{subjIndex};
+     else
+         if numel(alleegs)<subjIndex || isempty(alleegs{subjIndex})
+             errordlg('No EEG is available for this subject.','EEGLINK');
+             return;
+         end
+         EEG = alleegs{subjIndex};
+     end
+
+     Form_segment(EEG,node,subjIndex);
 
 function Import_EEG(hObject, eventData,node,jmenu)
 % % SHould open a form to import EEG then create a node in the tree named
@@ -2676,7 +2851,7 @@ end
 % % % % if(node.getChildCount==0)
 % % % % % % Add EEG in tree
 % % % % parent = node;
-% % % % childNode = uitreenode('v0','dummy', 'EEG', [], 0);
+% % % % childNode = eeglink_legacy_treenode('dummy', 'EEG', [], 0);
 % % % % [I] = imread('Icons/javaImage_eeg.png');
 % % % % javaImage_eeg = im2java(I);
 % % % % 
@@ -2709,7 +2884,6 @@ nodeName = char(node.getName);
 subjectname=nodeName;
 subjectname=subjectname(3:end);
 subjIndex=find(strcmp(allsubjects.names, subjectname));
-addpath(genpath('automagic-master'));
 Form_preprocessSegments(subjIndex,node)
 
 function Reconstruct_segments(hObject, eventData,node,jmenu)
@@ -3057,21 +3231,18 @@ allepochs_preprocessed_src_conn=EEGNET.allepochs_preprocessed_src_conn;
 javaImage_database = im2java(I);
 [I] = imread('Icons/subj_navy.png');
 
-[YourImage, ~, ImageAlpha] = imread('Icons/logo_eegnet_greybkg.png');
-axes(handles.axes2);
-% imshow(myImage);
-imshow(YourImage)
+% Legacy decorative image removed in R2026a layout.
 set(handles.figure1, 'Name', 'EEGLink');
 
 javaImage_subj = im2java(I);
-rootNode = uitreenode('v0','root', 'Database',[], 0);
+rootNode = eeglink_legacy_treenode('root', 'Database',[], 0);
 rootNode.setIcon(javaImage_database);  
 % set treeModel
-treeModel = DefaultTreeModel( rootNode );
+treeModel = EEGLinkTreeModel( rootNode );
 %  
 % % create the tree
 parent_tree=handles.uipanel4;
-[tree, container] = uitree('v0', 'Root','Database', 'Parent',parent_tree); % Parent is ignored
+[tree, container] = eeglink_legacy_uitree( 'Root','Database', 'Parent',parent_tree); % Parent is ignored
 set(container, 'Parent',handles.uipanel4);  
 % tree.getTree.setBackground(java.awt.Color(0.94,0.94,0.94));
 tree.setModel( treeModel );
@@ -3081,7 +3252,7 @@ tree.setSelectedNode(rootNode );
 drawnow;
 jmenu = javax.swing.JPopupMenu;
 
-jtree = handle(tree.getTree,'CallbackProperties');
+jtree = tree.getTree;
 set(jtree, 'MousePressedCallback', @mousePressedCallback);
 % Prepare the context menu (note the use of HTML labels)
 set(jtree, 'MousePressedCallback', {@mousePressedCallback,jmenu});
@@ -3097,7 +3268,7 @@ for i=1:numberSubjects
        
 % %             create subjects nodes
         parent = rootNode;
-        childNode = uitreenode('v0','dummy', ['S_' allsubjects.names{i}], [], 0);
+        childNode = eeglink_legacy_treenode('dummy', ['S_' allsubjects.names{i}], [], 0);
         childNodeS=childNode;
         childNode.setIcon(javaImage_subj);
         treeModel.insertNodeInto(childNode,parent,parent.getChildCount()); 
@@ -3110,7 +3281,7 @@ for i=1:numberSubjects
  try
             alleegs{i};
         parent = childNodeS;
-        childNode = uitreenode('v0','dummy', 'EEG', [], 0);
+        childNode = eeglink_legacy_treenode('dummy', 'EEG', [], 0);
         childNodeE=childNode;
         [I] = imread('Icons/javaImage_eeg.png');
         javaImage_eeg = im2java(I);
@@ -3127,7 +3298,7 @@ for i=1:numberSubjects
                 try
                     allepochs{i,nbepochs}.data;
                             parent = childNodeE;
-                            childNode = uitreenode('v0','dummy', ['Epoch_' num2str(nbepochs)], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Epoch_' num2str(nbepochs)], [], 0);
                             childNodeEpoch=childNode;
                             [I] = imread('Icons/javaImage_eeg.png');
                             javaImage_eeg = im2java(I);
@@ -3140,7 +3311,7 @@ for i=1:numberSubjects
                     try
                         allepochs_preprocessed{i,nbepochs}.data;
                             parent = childNodeEpoch;
-                            childNode = uitreenode('v0','dummy', ['Preprocessed Epoch_' num2str(nbepochs)], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Preprocessed Epoch_' num2str(nbepochs)], [], 0);
                             childNodePreEpoch=childNode;
                             [I] = imread('Icons/javaImage_eeg.png');
                             javaImage_eeg = im2java(I);
@@ -3153,7 +3324,7 @@ for i=1:numberSubjects
                             
                                 if(size(allepochs_preprocessed_src{i,nbepochs},2))
                                      parent = childNodePreEpoch;
-                            childNode = uitreenode('v0','dummy', ['Reconstructed Preprocessed Epoch_' num2str(nbepochs)], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Reconstructed Preprocessed Epoch_' num2str(nbepochs)], [], 0);
                             childNodeRecPreEpoch=childNode;
                             [I] = imread('Icons/javaImage_eeg.png');
                             javaImage_eeg = im2java(I);
@@ -3167,7 +3338,7 @@ for i=1:numberSubjects
                                                         try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn;
                                  parent = childNodeRecPreEpoch;
-                            childNode = uitreenode('v0','dummy', ['Connectivity'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Connectivity'], [], 0);
                             childNodeConnectivity=childNode;
                             [I] = imread('Icons/connectivity_icon.png');
                             javaImage_eeg = im2java(I);
@@ -3181,7 +3352,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.static;
                                 parent = childNodeConnectivity;
-                            childNode = uitreenode('v0','dummy', ['Static'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Static'], [], 0);
                             childNodeStat=childNode;
                             [I] = imread('Icons/static_icon.png');
                             javaImage_eeg = im2java(I);
@@ -3195,7 +3366,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.static.delta;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Delta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Delta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3210,7 +3381,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.static.theta;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Theta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Theta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3225,7 +3396,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.static.alpha;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Alpha'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Alpha'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3240,7 +3411,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.static.beta;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Beta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Beta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3255,7 +3426,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.static.gamma;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Gamma'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Gamma'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3270,7 +3441,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.static.bb;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Broadband'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Broadband'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3285,7 +3456,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.static.custom;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Custom'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Custom'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3305,7 +3476,7 @@ for i=1:numberSubjects
                              try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.dynamic;
                                 parent = childNodeConnectivity;
-                            childNode = uitreenode('v0','dummy', ['Dynamic'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Dynamic'], [], 0);
                             childNodeDyn=childNode;
                             [I] = imread('Icons/dynamic_icon.png');
                             javaImage_eeg = im2java(I);
@@ -3320,7 +3491,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.dynamic.delta;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Delta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Delta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3335,7 +3506,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.dynamic.theta;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Theta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Theta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3350,7 +3521,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.dynamic.alpha;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Alpha'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Alpha'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3365,7 +3536,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.dynamic.beta;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Beta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Beta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3380,7 +3551,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.dynamic.gamma;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Gamma'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Gamma'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3395,7 +3566,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.dynamic.bb;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Broadband'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Broadband'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3410,7 +3581,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_preprocessed_src_conn{i,nbepochs}.conn.dynamic.custom;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Custom'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Custom'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3437,7 +3608,7 @@ for i=1:numberSubjects
                         
                         if(size(allepochs_src{i,nbepochs},2>0))
                            parent = childNodeEpoch;
-                            childNode = uitreenode('v0','dummy', ['Reconstructed Epoch_' num2str(nbepochs)], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Reconstructed Epoch_' num2str(nbepochs)], [], 0);
                             childNodeSrcEpoch=childNode;
                             [I] = imread('Icons/javaImage_eeg.png');
                             javaImage_eeg = im2java(I);
@@ -3451,7 +3622,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn;
                                  parent = childNodeSrcEpoch;
-                            childNode = uitreenode('v0','dummy', ['Connectivity'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Connectivity'], [], 0);
                             childNodeConnectivity=childNode;
                             [I] = imread('Icons/connectivity_icon.png');
                             javaImage_eeg = im2java(I);
@@ -3465,7 +3636,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.static;
                                 parent = childNodeConnectivity;
-                            childNode = uitreenode('v0','dummy', ['Static'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Static'], [], 0);
                             childNodeStat=childNode;
                             [I] = imread('Icons/static_icon.png');
                             javaImage_eeg = im2java(I);
@@ -3479,7 +3650,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.static.delta;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Delta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Delta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3494,7 +3665,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.static.theta;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Theta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Theta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3509,7 +3680,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.static.alpha;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Alpha'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Alpha'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3524,7 +3695,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.static.beta;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Beta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Beta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3539,7 +3710,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.static.gamma;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Gamma'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Gamma'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3554,7 +3725,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.static.bb;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Broadband'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Broadband'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3569,7 +3740,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.static.custom;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Custom'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Custom'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3589,7 +3760,7 @@ for i=1:numberSubjects
                              try
                                 allepochs_src_conn{i,nbepochs}.conn.dynamic;
                                 parent = childNodeConnectivity;
-                            childNode = uitreenode('v0','dummy', ['Dynamic'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Dynamic'], [], 0);
                             childNodeDyn=childNode;
                             [I] = imread('Icons/dynamic_icon.png');
                             javaImage_eeg = im2java(I);
@@ -3604,7 +3775,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.dynamic.delta;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Delta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Delta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3619,7 +3790,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.dynamic.theta;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Theta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Theta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3634,7 +3805,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.dynamic.alpha;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Alpha'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Alpha'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3649,7 +3820,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.dynamic.beta;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Beta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Beta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3664,7 +3835,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.dynamic.gamma;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Gamma'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Gamma'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3679,7 +3850,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.dynamic.bb;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Broadband'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Broadband'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3694,7 +3865,7 @@ for i=1:numberSubjects
                             try
                                 allepochs_src_conn{i,nbepochs}.conn.dynamic.custom;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Custom'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Custom'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3725,7 +3896,7 @@ for i=1:numberSubjects
  try
         alleegs_preprocessed{i};
         parent = childNodeS;
-        childNode = uitreenode('v0','dummy', 'EEG_preprocessed', [], 0);
+        childNode = eeglink_legacy_treenode('dummy', 'EEG_preprocessed', [], 0);
         childNodepre=childNode;
         [I] = imread('Icons/javaImage_eeg.png');
         javaImage_eeg = im2java(I);
@@ -3739,7 +3910,7 @@ for i=1:numberSubjects
         try
         alleegs_preprocessed_src{i};
         parent = childNodepre;
-        childNode = uitreenode('v0','dummy', 'Reconstructed Preprocessed EEG', [], 0);
+        childNode = eeglink_legacy_treenode('dummy', 'Reconstructed Preprocessed EEG', [], 0);
         childRecPre=childNode;
         
         [I] = imread('Icons/javaImage_eeg.png');
@@ -3754,7 +3925,7 @@ for i=1:numberSubjects
         try
                                 alleegs_preprocessed_src_conn{i}.conn;
                                  parent = childRecPre;
-                            childNode = uitreenode('v0','dummy', ['Connectivity'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Connectivity'], [], 0);
                             childNodeConnectivity=childNode;
                             [I] = imread('Icons/connectivity_icon.png');
                             javaImage_eeg = im2java(I);
@@ -3769,7 +3940,7 @@ for i=1:numberSubjects
                                 
                                 alleegs_preprocessed_src_conn{i}.conn.static;
                                 parent = childNodeConnectivity;
-                            childNode = uitreenode('v0','dummy', ['Static'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Static'], [], 0);
                             childNodeStat=childNode;
                             [I] = imread('Icons/static_icon.png');
                             javaImage_eeg = im2java(I);
@@ -3783,7 +3954,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.delta;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Delta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Delta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3798,7 +3969,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.static.theta;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Theta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Theta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3813,7 +3984,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.static.alpha;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Alpha'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Alpha'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3828,7 +3999,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.static.beta;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Beta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Beta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3843,7 +4014,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.static.gamma;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Gamma'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Gamma'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3858,7 +4029,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.static.bb;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Broadband'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Broadband'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3873,7 +4044,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.static.custom;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Custom'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Custom'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3893,7 +4064,7 @@ for i=1:numberSubjects
                              try
                                 alleegs_preprocessed_src_conn{i}.conn.dynamic;
                                 parent = childNodeConnectivity;
-                            childNode = uitreenode('v0','dummy', ['Dynamic'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Dynamic'], [], 0);
                             childNodeDyn=childNode;
                             [I] = imread('Icons/dynamic_icon.png');
                             javaImage_eeg = im2java(I);
@@ -3908,7 +4079,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.dynamic.delta;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Delta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Delta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3923,7 +4094,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.dynamic.theta;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Theta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Theta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3938,7 +4109,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.dynamic.alpha;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Alpha'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Alpha'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3953,7 +4124,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.dynamic.beta;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Beta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Beta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3968,7 +4139,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.dynamic.gamma;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Gamma'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Gamma'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3983,7 +4154,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.dynamic.bb;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Broadband'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Broadband'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -3998,7 +4169,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_preprocessed_src_conn{i}.conn.dynamic.custom;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Custom'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Custom'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4026,7 +4197,7 @@ for i=1:numberSubjects
     alleegs_src{i};
             if( size(alleegs_src{i},2))
         parent = childNodeS;
-        childNode = uitreenode('v0','dummy', 'Reconstructed EEG', [], 0);
+        childNode = eeglink_legacy_treenode('dummy', 'Reconstructed EEG', [], 0);
         childNodeRec=childNode;
         [I] = imread('Icons/javaImage_eeg.png');
         javaImage_eeg = im2java(I);
@@ -4040,7 +4211,7 @@ for i=1:numberSubjects
                                     try
                                 alleegs_src_conn{i}.conn;
                                  parent = childNodeRec;
-                            childNode = uitreenode('v0','dummy', ['Connectivity'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Connectivity'], [], 0);
                             childNodeConnectivity=childNode;
                             [I] = imread('Icons/connectivity_icon.png');
                             javaImage_eeg = im2java(I);
@@ -4054,7 +4225,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.static;
                                 parent = childNodeConnectivity;
-                            childNode = uitreenode('v0','dummy', ['Static'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Static'], [], 0);
                             childNodeStat=childNode;
                             [I] = imread('Icons/static_icon.png');
                             javaImage_eeg = im2java(I);
@@ -4068,7 +4239,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.static.delta;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Delta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Delta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4083,7 +4254,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.static.theta;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Theta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Theta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4098,7 +4269,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.static.alpha;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Alpha'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Alpha'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4113,7 +4284,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.static.beta;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Beta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Beta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4128,7 +4299,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.static.gamma;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Gamma'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Gamma'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4143,7 +4314,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.static.bb;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Broadband'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Broadband'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4158,7 +4329,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.static.custom;
                                 parent = childNodeStat;
-                            childNode = uitreenode('v0','dummy', ['Custom'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Custom'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4178,7 +4349,7 @@ for i=1:numberSubjects
                              try
                                 alleegs_src_conn{subjIndex}.conn.dynamic;
                                 parent = childNodeConnectivity;
-                            childNode = uitreenode('v0','dummy', ['Dynamic'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Dynamic'], [], 0);
                             childNodeDyn=childNode;
                             [I] = imread('Icons/dynamic_icon.png');
                             javaImage_eeg = im2java(I);
@@ -4193,7 +4364,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.dynamic.delta;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Delta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Delta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4208,7 +4379,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.dynamic.theta;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Theta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Theta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4223,7 +4394,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.dynamic.alpha;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Alpha'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Alpha'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4238,7 +4409,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.dynamic.beta;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Beta'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Beta'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4253,7 +4424,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.dynamic.gamma;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Gamma'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Gamma'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4268,7 +4439,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.dynamic.bb;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Broadband'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Broadband'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4283,7 +4454,7 @@ for i=1:numberSubjects
                             try
                                 alleegs_src_conn{subjIndex}.conn.dynamic.custom;
                                 parent = childNodeDyn;
-                            childNode = uitreenode('v0','dummy', ['Custom'], [], 0);
+                            childNode = eeglink_legacy_treenode('dummy', ['Custom'], [], 0);
                             [I] = imread('Icons/icon_conn.png');
                             javaImage_eeg = im2java(I);
                             childNode.setIcon(javaImage_eeg);
@@ -4492,14 +4663,14 @@ function team_mb_Callback(hObject, eventdata, handles)
 % hObject    handle to team_mb (see GCBO)
 % eventdata  reserved - to be defined in a future version of MATLAB
 % handles    structure with handles and user data (see GUIDATA)
-Form_team
+eeglink_about_credits();
 
 % --------------------------------------------------------------------
 function site_mb_Callback(hObject, eventdata, handles)
 % hObject    handle to site_mb (see GCBO)
 % eventdata  reserved - to be defined in a future version of MATLAB
 % handles    structure with handles and user data (see GUIDATA)
-web('https://sites.google.com/site/eegnetworks/home', '-browser')
+web('https://github.com/AyaKabbara/EEGLINK', '-browser')
 
 
 % --------------------------------------------------------------------
@@ -4539,7 +4710,7 @@ for s=1:nbsubjects
         allsubjects.names{numberSubjects}=subjectset{s}.sname;
         alleegs{numberSubjects}=EEG;
         parent = rootNode;
-        childNode = uitreenode('v0','dummy', ['S_' subjectset{s}.sname], [], 0);
+        childNode = eeglink_legacy_treenode('dummy', ['S_' subjectset{s}.sname], [], 0);
         childNode.setIcon(javaImage_subj);
         treeModel.insertNodeInto(childNode,parent,parent.getChildCount()); 
         % expand to show added child
@@ -4548,7 +4719,7 @@ for s=1:nbsubjects
         tree.setSelectedNode( parent );
         
          parent = childNode;
-        childNode = uitreenode('v0','dummy', 'EEG', [], 0);
+        childNode = eeglink_legacy_treenode('dummy', 'EEG', [], 0);
         [I] = imread('Icons/javaImage_eeg.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -4602,7 +4773,7 @@ if (numberSubjects>0)
         alleegs{numberSubjects}=MyAllEEGs{i};
         allsubjects.names{numberSubjects}=subjname;
         parent = rootNode;
-        childNode = uitreenode('v0','dummy', ['S_' subjname], [], 0);
+        childNode = eeglink_legacy_treenode('dummy', ['S_' subjname], [], 0);
         childNode.setIcon(javaImage_subj);
         treeModel.insertNodeInto(childNode,parent,parent.getChildCount()); 
         % expand to show added child
@@ -4611,7 +4782,7 @@ if (numberSubjects>0)
         tree.setSelectedNode( parent );
         
         parent = childNode;
-        childNode = uitreenode('v0','dummy', 'EEG', [], 0);
+        childNode = eeglink_legacy_treenode('dummy', 'EEG', [], 0);
         [I] = imread('Icons/javaImage_eeg.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);
@@ -4630,7 +4801,7 @@ if (numberSubjects>0)
         numberSubjects=length(Mynames);
             for i=1:length(Mynames)    
          parent = rootNode;
-        childNode = uitreenode('v0','dummy', ['S_' Mynames{i}], [], 0);
+        childNode = eeglink_legacy_treenode('dummy', ['S_' Mynames{i}], [], 0);
         childNode.setIcon(javaImage_subj);
         treeModel.insertNodeInto(childNode,parent,parent.getChildCount()); 
         % expand to show added child
@@ -4639,7 +4810,7 @@ if (numberSubjects>0)
         tree.setSelectedNode( parent );
         
         parent = childNode;
-        childNode = uitreenode('v0','dummy', 'EEG', [], 0);
+        childNode = eeglink_legacy_treenode('dummy', 'EEG', [], 0);
         [I] = imread('Icons/javaImage_eeg.png');
         javaImage_eeg = im2java(I);
         childNode.setIcon(javaImage_eeg);

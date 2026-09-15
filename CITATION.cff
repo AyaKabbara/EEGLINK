@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "The reference publication for EEGLINK is currently in preparation. Citation information will be updated upon publication."
+title: "EEGLINK"
+type: software
+authors:
+  - family-names: Kabbara
+    given-names: Aya
+  - family-names: Hassan
+    given-names: Mahmoud
+repository-code: "https://github.com/AyaKabbara/EEGLINK"
+url: "https://github.com/AyaKabbara/EEGLINK"
+version: "R2026a"
+date-released: 2026-09-15
