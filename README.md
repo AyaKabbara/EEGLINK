@@ -13,38 +13,36 @@ EEGLINK extends the EEGNET software lineage toward an integrated EEG-to-network 
 - Single-subject and multi-subject processing
 - Standardized, configurable EEG preprocessing pipeline built on EEGLAB and ICLabel
 - Continuous and epoched EEG workflows
-- **Scalp EEG microstate segmentation** from channel-level EEG topographies
+- Scalp EEG microstate segmentation from channel-level EEG topographies
 - FieldTrip-based cortical source reconstruction and atlas-based ROI signals
 - Static and dynamic functional connectivity
 - Interactive network visualization and graph-theoretical quantification
-- **Brain Network States (BNS)** from dynamic source-connectivity patterns
+- Brain Network States (BNS) from dynamic source-connectivity patterns
 - Group-level node statistics and edge-wise Network-Based Statistics (NBS)
 - Project save/reload with processing provenance
 
 ## Guided EEG-to-network workflow
 
-```text
-EEG acquisition / imported recording
-        ↓
-Standardized preprocessing and cleaning
-        ↓
-        ├── Scalp Microstates
-        │      (channel-level EEG topographies; no source reconstruction required)
-        │
-        └── Source reconstruction
-                 ↓
-             ROI time series
-                 ↓
-        Static / dynamic connectivity
-                 ↓
-     Network visualization + graph measures
-                 ↓
-        Brain Network States (BNS)
-                 ↓
-          Group analysis / NBS
-```
+<p align="center">
+  <img src="docs/EEGLINK_overview.png"
+       alt="EEGLINK integrated EEG-to-network analysis workflow"
+       width="850">
+</p>
+
+<p align="center">
+  <strong>An integrated MATLAB toolbox for EEG source-space network analysis</strong>
+</p>
 
 The database tree is also a workflow guide: after selecting an object, its contextual menu presents the analyses that logically follow from that processing stage.
+<p align="center">
+  <img src="docs/EEGLINK_screenshot.png"
+       alt="EEGLINK"
+       width="850">
+</p>
+
+<p align="center">
+  <strong>Easy to use graphical user interface</strong>
+</p>
 
 ## Standardized preprocessing with user control
 
