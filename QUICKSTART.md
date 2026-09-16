@@ -1,43 +1,14 @@
-# Quick Start — EEGLINK R2026a
+# EEGLINK Quick Start
 
-For the complete step-by-step instructions, see [USER_GUIDE.md](USER_GUIDE.md).
+1. In MATLAB, change to the EEGLINK folder and run `eegLink`.
+2. Create a subject and import the EEG recording.
+3. Use the Database tree and right-click the selected object to move to the next processing stage.
+4. Preprocess the EEG using the EEGLINK standardized cleaning workflow. Filtering, bad-channel handling, referencing, ICA/ICLabel artifact removal, and interpolation can be configured by the user.
+5. From channel-level EEG, choose **Scalp Microstates** when you want to segment recurring scalp topographies without source reconstruction.
+6. For network analysis, reconstruct cortical sources, extract ROI signals, and compute static or dynamic connectivity.
+7. Visualize connectivity matrices/networks and quantify graph properties.
+8. From dynamic connectivity, use **Brain Network States (BNS)** to identify recurring connectivity configurations.
+9. Use Group Analysis for node-wise statistics and NBS when comparing cohorts.
+10. Save the EEGLINK project to preserve the organized analysis tree and derived results.
 
-## Single-subject workflow
-
-1. **Load EEG** — create a new subject and import the recording.
-2. **Preprocess** — select the continuous EEG or an epoch and configure preprocessing.
-3. **Epoch** — segment continuous EEG for resting-state or task-related analysis as appropriate.
-4. **Sources** — reconstruct cortical activity with the FieldTrip-based source workflow.
-5. **Connectivity** — compute static and/or dynamic functional connectivity in the required frequency band(s).
-6. **Network** — visualize the resulting network and quantify graph measures.
-7. **Save** — save the EEGLINK project/database.
-
-EEGLINK supports both common provenance paths:
-
-```text
-EEG → epochs → preprocessed epochs
-```
-
-and
-
-```text
-EEG → preprocessed EEG → epochs
-```
-
-The database tree preserves the branch from which each derived item was generated.
-
-## Multi-subject workflow
-
-For major processing stages, choose **Multiple subjects / batch** instead of the selected-subject workflow. The batch interface is intended to apply a consistent processing configuration across a cohort while preserving subject-level outputs in the project database.
-
-## Group analysis
-
-After subject-level networks have been generated, EEGLINK supports study-level analysis including:
-
-- node-wise comparison of graph measures;
-- edge-wise Network-Based Statistics (NBS);
-- dynamic brain-network-state analysis.
-
-## Tip
-
-Use the database tree as the explicit data selector. Right-clicking a signal, epoch, source result, or connectivity result exposes context-specific operations.
+**Important distinction:** Scalp Microstates analyze EEG channel topographies; Brain Network States analyze dynamic connectivity patterns in network space.

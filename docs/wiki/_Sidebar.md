@@ -4,6 +4,7 @@
 - [Load EEG & Database](Load-EEG-and-Database)
 - [Epoching](Epoching)
 - [Preprocessing](Preprocessing)
+- [Scalp Microstates](Scalp-Microstates)
 - [Source Reconstruction](Source-Reconstruction)
 - [Connectivity Analysis](Connectivity-Analysis)
 - [Network Visualization](Network-Visualization)

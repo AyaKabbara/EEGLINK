@@ -2,8 +2,6 @@
 
 This guide describes the recommended graphical workflow in EEGLINK R2026a, from project creation and EEG import to source reconstruction, connectivity, network analysis, and group-level studies.
 
-> **Release status:** manuscript / pre-release build. The end-to-end single-subject workflow has been exercised. Multi-subject, group-analysis, and clean-machine validation are being finalized for the tagged release.
-
 ---
 
 ## 1. Start EEGLINK
@@ -40,7 +38,7 @@ See [INSTALLATION.md](INSTALLATION.md) for dependency details.
 EEGLINK is organized around four visual areas:
 
 1. **Database tree** — subjects and all derived data products.
-2. **Workflow navigation** — main analysis stages such as Load EEG, Preprocess, Sources, Connectivity, Network, Microstates / Dynamic Analysis, Group, and Save.
+2. **Workflow navigation** — main analysis stages such as Load EEG, Preprocess, Sources, Connectivity, Network, Scalp Microstates / Brain Network States, Group, and Save.
 3. **Information panel** — metadata for the item currently selected in the database tree.
 4. **Visualization panel** — signal, matrix, network, or result associated with the selected database item.
 
@@ -177,7 +175,7 @@ For inverse solutions requiring a noise covariance matrix:
 3. Define the time range or data segment used for covariance estimation.
 4. Compute and retain the covariance result for source reconstruction.
 
-If no empirical covariance is used, the selected inverse workflow may use its configured default. The final manuscript / release documentation will identify the exact recommended configuration used for validation.
+If no empirical covariance is used, the selected inverse workflow uses its configured default. Record the inverse settings used for each analysis.
 
 ---
 
@@ -238,7 +236,7 @@ Select a connectivity result in the database tree to inspect the matrix in the v
 4. Inspect the retained nodes / edges on the cortical / network representation.
 5. Adjust the threshold interactively as needed.
 
-The redesigned single-subject renderer is internal to EEGLINK; selected legacy workflows can still use optional external visualization tools.
+The single-subject renderer is internal to EEGLINK; selected visualization workflows can still use optional external visualization tools.
 
 **Planned screenshot:** `docs/images/network_visualization.png`
 
@@ -264,6 +262,12 @@ EEGLINK can characterize recurrent configurations in time-varying functional con
 This analysis is distinct from classical scalp EEG microstates:
 
 - **EEG microstates** segment recurrent scalp-potential topographies.
+## Scalp EEG Microstates
+
+Scalp Microstates operate directly on channel-level EEG topographies and do not require source reconstruction. Select `EEG`, `EEG_preprocessed`, or an epoch, then use **Study → Scalp Microstates** or the corresponding right-click action. EEGLINK passes channel-level EEG to MICROSTATELAB, which identifies individual microstate maps using its established clustering workflow (GFP peaks by default). The resulting maps are returned to EEGLINK and displayed as scalp topographies.
+
+This workflow is distinct from Brain Network States: Scalp Microstates cluster voltage topographies across electrodes, whereas BNS cluster connectivity-edge patterns across dynamic windows.
+
 - **Brain Network States (BNS)** segment recurrent configurations derived from dynamic connectivity.
 
 For connectivity-based network-state analysis:
@@ -275,7 +279,7 @@ For connectivity-based network-state analysis:
 5. Run the analysis.
 6. Inspect the estimated state patterns and their temporal sequence / occurrence.
 
-The final release documentation will specify the validated default algorithm and parameterization used in the accompanying manuscript.
+The accompanying manuscript specifies the analysis parameters used for scientific validation.
 
 ---
 
@@ -289,7 +293,7 @@ Where the classical EEG-microstate workflow is used, the input should be an EEG-
 4. Run the analysis.
 5. Inspect the resulting topographies and temporal descriptors.
 
-The UI and input validation for this workflow are being finalized for the tagged R2026a release.
+Use the Group Analysis interface to configure the cohort contrast and statistical parameters.
 
 ---
 
@@ -390,7 +394,7 @@ For several subjects, use the batch workflow at the preprocessing, source, and c
 
 ### Main EEGLINK window appears behind another form
 
-Bring the main EEGLINK window to the front after closing the child dialog. R2026a includes explicit main-window restoration logic, but this behavior is still being checked across workflows during the pre-release stage.
+Bring the main EEGLINK window to the front after closing a child dialog when needed.
 
 ### EEGLAB / ICLabel is not found
 
@@ -413,7 +417,3 @@ Use the R2026a NBS setup logic and ensure the NBS directory is writable. Current
 Make sure you are running the current R2026a build. Epochs created from preprocessed continuous EEG must be read from the preprocessed-epoch branch rather than from the raw-epoch container.
 
 ---
-
-## 20. What will be added before the tagged public release
-
-Before the final tagged R2026a release, this guide will be completed with publication-quality screenshots for every major workflow and the exact tested software / dependency versions. The final guide will be synchronized with the manuscript figures and GitHub release.

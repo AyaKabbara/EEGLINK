@@ -1,166 +1,119 @@
-# EEGLINK R2026a
+# EEGLINK
 
-**A project-oriented MATLAB platform for EEG-to-brain-network analysis**
+**An integrated MATLAB toolbox for EEG source-space network analysis**
 
-EEGLINK R2026a provides a graphical workflow for organizing and analyzing EEG data from individual recordings to source-space brain networks and group-level inference. The redesigned release is centered on a persistent project database that keeps subjects, EEG signals, epochs, preprocessed data, reconstructed sources, connectivity matrices, network results, and study-level outputs linked within the same workspace.
+EEGLINK provides a guided graphical workflow that links the major stages of EEG network analysis within a persistent project database. Subjects, EEG recordings, epochs, preprocessed signals, reconstructed cortical sources, connectivity matrices, graph measures, dynamic network states, and group-level results remain organized within the same workspace.
 
-> **Release status:** manuscript / pre-release build. The single-subject workflow has been exercised end-to-end. Multi-subject, group-analysis, and clean-machine installation validation are being finalized before the tagged public release.
+EEGLINK extends the EEGNET software lineage toward an integrated EEG-to-network workflow while preserving access to established methods from EEGLAB, FieldTrip, the Brain Connectivity Toolbox, Network-Based Statistics, and the Microstate EEGLAB toolbox.
 
-## Highlights
+## Main features
 
 - Persistent hierarchical project/database tree
-- Single-subject and multi-subject / batch workflows
-- EEG preprocessing with EEGLAB-compatible routines and ICLabel support
-- Resting-state and task-related epoch workflows
-- FieldTrip-based source reconstruction
-- ROI time-series extraction using cortical atlases
+- Guided step-by-step workflow through contextual right-click actions
+- Single-subject and multi-subject processing
+- Standardized, configurable EEG preprocessing pipeline built on EEGLAB and ICLabel
+- Continuous and epoched EEG workflows
+- **Scalp EEG microstate segmentation** from channel-level EEG topographies
+- FieldTrip-based cortical source reconstruction and atlas-based ROI signals
 - Static and dynamic functional connectivity
-- Interactive connectivity and network visualization
-- Graph-theoretical quantification
+- Interactive network visualization and graph-theoretical quantification
+- **Brain Network States (BNS)** from dynamic source-connectivity patterns
 - Group-level node statistics and edge-wise Network-Based Statistics (NBS)
-- Dynamic brain-network-state analysis
-- Save / reload of EEGLINK project data
+- Project save/reload with processing provenance
 
-## R2026a interface
-
-The R2026a graphical interface uses a unified workflow navigation rail together with a persistent database tree and dedicated information and visualization panels.
-
-**Publication screenshots are being refreshed for the R2026a UI freeze.** The final image will replace the temporary preview in `docs/images/` before the tagged release.
-
-## Typical workflow
+## Guided EEG-to-network workflow
 
 ```text
-EEG recordings
-   ↓
-Preprocessing and epoching
-   ↓
-Source reconstruction
-   ↓
-ROI time series
-   ↓
-Static / dynamic connectivity
-   ↓
-Network visualization and graph measures
-   ↓
-Group analysis / NBS / dynamic brain-network states
+EEG acquisition / imported recording
+        ↓
+Standardized preprocessing and cleaning
+        ↓
+        ├── Scalp Microstates
+        │      (channel-level EEG topographies; no source reconstruction required)
+        │
+        └── Source reconstruction
+                 ↓
+             ROI time series
+                 ↓
+        Static / dynamic connectivity
+                 ↓
+     Network visualization + graph measures
+                 ↓
+        Brain Network States (BNS)
+                 ↓
+          Group analysis / NBS
 ```
 
-The same project can contain several subjects. Major processing stages can be applied to a selected signal/epoch or launched across multiple subjects using the batch workflow.
+The database tree is also a workflow guide: after selecting an object, its contextual menu presents the analyses that logically follow from that processing stage.
+
+## Standardized preprocessing with user control
+
+EEGLINK provides a common preprocessing sequence intended to make EEG cleaning more consistent across subjects and studies while retaining methodological flexibility. The pipeline uses EEGLAB-compatible processing and ICLabel and can perform filtering, optional notch filtering, data-driven bad-channel detection, re-referencing, ICA, ICLabel-based artifact classification/removal, and bad-channel interpolation.
+
+The workflow supplies a coherent processing order and practical defaults, while the user can configure filtering choices and thresholds for artifact classes such as eye, muscle, cardiac, line-noise, and channel-related components. The selected settings, detected bad channels, and removed independent components are stored with the processed EEG for provenance.
+
+## Scalp Microstates vs Brain Network States
+
+These are two distinct analyses in EEGLINK:
+
+- **Scalp Microstates** operate directly on channel-level EEG topographies. For spontaneous EEG, representative maps can be selected at Global Field Power (GFP) peaks and segmented into microstate classes. Source reconstruction is not required.
+- **Brain Network States (BNS)** operate on dynamic connectivity matrices. The unique connectivity edges across time windows are used as features to identify recurring whole-network connectivity configurations.
+
+This distinction allows EEGLINK to characterize temporal organization both at the scalp-topography level and at the source-space network level.
 
 ## Requirements
 
-### Development / current test target
-
-- MATLAB R2026a
-- Windows
-
-Additional operating-system and clean-machine validation is ongoing for the public release.
-
-### External dependencies
-
-EEGLINK uses established community toolboxes rather than reimplementing all algorithms.
-
-**User-managed dependencies**
-
+- MATLAB (R2026a)
 - EEGLAB
 - firfilt EEGLAB plugin
 - ICLabel EEGLAB plugin
 - FieldTrip
 
-**Small optional toolboxes expected under `external/`**
+Analysis-specific dependencies:
 
-- Brain Connectivity Toolbox (BCT)
-- Network-Based Statistics (NBS)
-- Microstate EEGLAB toolbox
-
-BrainNet Viewer is optional for selected legacy visualization workflows; the redesigned single-subject network visualization and graph quantification have internal renderers.
+- Brain Connectivity Toolbox (BCT) — graph measures
+- Network-Based Statistics (NBS) — edge-wise group inference
+- MICROSTATELAB — scalp EEG microstate analysis; legacy Microstate EEGLAB toolbox — BNS clustering compatibility
 
 See [INSTALLATION.md](INSTALLATION.md) and [THIRD_PARTY_DEPENDENCIES.md](THIRD_PARTY_DEPENDENCIES.md).
 
 ## Installation
 
-1. Download or clone EEGLINK.
-2. Open MATLAB R2026a.
-3. Change the MATLAB working directory to the EEGLINK root folder.
-4. Run:
+1. Clone or download EEGLINK.
+2. Open MATLAB and change the working directory to the EEGLINK root folder.
+3. Run:
 
 ```matlab
 eegLink
 ```
 
-On first use, EEGLINK can ask for the locations of external user-managed toolboxes and stores the selected paths for later sessions.
-
-For a clean startup after switching between development copies:
-
-```matlab
-close all force
-clear classes
-clear functions
-rehash
-rehash toolboxcache
-eeglink_reset_session
-eegLink
-```
-
-## Project organization
-
-A typical subject branch may contain:
-
-```text
-Subjects
-└── Subject_01
-    ├── EEG
-    ├── EEG_preprocessed
-    │   ├── Epoch_1
-    │   ├── Epoch_2
-    │   └── ...
-    ├── Reconstructed sources
-    ├── Connectivity
-    └── Derived network results
-```
-
-Group definitions and study-level outputs are maintained alongside subject-level data so that cohort analyses remain connected to their upstream results.
+EEGLINK can locate/configure the external toolboxes when they are first required.
 
 ## Documentation
 
-The current user documentation is maintained in the [EEGLINK GitHub Wiki](https://github.com/AyaKabbara/EEGLINK/wiki). Source Markdown pages for the Wiki are also provided in `docs/wiki/`.
-
-
-- [USER_GUIDE.md](USER_GUIDE.md) — detailed step-by-step guide for the complete graphical workflow
-- [QUICKSTART.md](QUICKSTART.md) — short workflow summary
-- [INSTALLATION.md](INSTALLATION.md) — installation and dependency setup
-- [THIRD_PARTY_DEPENDENCIES.md](THIRD_PARTY_DEPENDENCIES.md) — external toolbox notes
-
-
-## Reproducibility and validation
-
-The R2026a manuscript release is being validated at three levels:
-
-1. end-to-end single-subject execution;
-2. multi-subject / batch and group-level analysis;
-3. installation and execution from a clean MATLAB environment.
-
-The tagged public release will document the exact validated configuration and known limitations.
-
-## Reporting problems
-
-Please open a GitHub issue and include:
-
-- MATLAB version
-- operating system
-- EEGLINK release / commit
-- processing stage
-- complete MATLAB error message
-- minimal steps needed to reproduce the problem
+- [GitHub Wiki](https://github.com/AyaKabbara/EEGLINK/wiki)
+- [USER_GUIDE.md](USER_GUIDE.md)
+- [QUICKSTART.md](QUICKSTART.md)
+- [INSTALLATION.md](INSTALLATION.md)
+- [THIRD_PARTY_DEPENDENCIES.md](THIRD_PARTY_DEPENDENCIES.md)
 
 ## Citation
 
-A new manuscript describing EEGLINK R2026a is in preparation. Citation metadata will be updated when the manuscript / archived release identifier is available. See [CITATION.cff](CITATION.cff).
+The reference publication for EEGLINK is currently in preparation. Citation information will be updated upon publication. See [CITATION.cff](CITATION.cff).
 
-## Authors
+## Development
 
-Aya Kabbara, Julien Modolo, and Mahmoud Hassan.
+**Aya Kabbara** — Lead Developer  
+**Mahmoud Hassan** — Scientific Supervision & Development
+
+### Software lineage
+EEGLINK extends the EEGNET framework for M/EEG connectome analysis developed by Hassan, Shamas, and colleagues.
+
+### Project support
+- Institute of Clinical Neuroscience of Rennes (INCR)
+- MINDig
+- Dimagh Academy
 
 ## Repository
 
-Public repository: https://github.com/AyaKabbara/EEGLINK
+https://github.com/AyaKabbara/EEGLINK

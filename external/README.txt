@@ -1,7 +1,7 @@
 EEGLINK Pass 25.3 external toolboxes
 
 Stored here once by EEGLINK when first needed:
-- Microstate-EEGlab-toolbox (legacy Poulsen/Pedroni toolbox; MST1.0)
+- Microstate-EEGlab-toolbox (Poulsen/Pedroni Microstate EEGLAB toolbox; MST1.0)
 - BCT (Brain Connectivity Toolbox)
 - NBS1.2 (Network Based Statistic)
 

@@ -9,7 +9,10 @@
 4. Continue through the workflow pages in the sidebar.
 
 ## Main workflow
-Load EEG → Epoching → Preprocessing → Source Reconstruction → Connectivity → Network Visualization / Graph Analysis → Brain Network States / Group Analysis.
+Load EEG → Epoching / Preprocessing, then choose the analysis path:
+
+- Channel-level path: **Scalp Microstates**
+- Network path: **Source Reconstruction → Connectivity → Network Visualization / Graph Analysis → Brain Network States / Group Analysis**
 
 ## Project links
 - Repository: https://github.com/AyaKabbara/EEGLINK

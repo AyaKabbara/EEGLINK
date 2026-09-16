@@ -8,4 +8,4 @@ Use the project/database save command and choose a MATLAB `.mat` destination.
 ## Reload
 Open the saved EEGLINK project/database and verify the subject hierarchy before continuing analysis.
 
-For large projects, keep the project file together with the original data and record the EEGLINK release and dependency versions used for the analysis.
+For large projects, keep the project file together with the original data and record the EEGLINK and dependency versions used for the analysis.

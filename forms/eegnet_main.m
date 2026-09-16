@@ -240,6 +240,16 @@ end
 
 % Apply the plain R2026a layout after the modern tree exists.
 try, eeglink_ui_main_v25(handles,tree); catch ME, warning('EEGLINK:MainLayout','%s',ME.message); end
+% Scalp EEG microstate segmentation is a study-level analysis distinct from
+% Brain Network States, which operate on dynamic source-connectivity edges.
+try
+    oldMicro=findall(handles.study_mb,'Type','uimenu','Tag','EEGLINK_SCALP_MICROSTATES');
+    delete(oldMicro);
+    uimenu(handles.study_mb,'Label','Scalp Microstates','Tag','EEGLINK_SCALP_MICROSTATES', ...
+        'Separator','on','Callback',@(s,e)eeglink_scalp_microstates());
+catch ME
+    warning('EEGLINK:MicrostateMenu','Could not add Scalp Microstates to Study menu: %s',ME.message);
+end
 try, set(handles.figure1,'Visible','on'); drawnow; catch, end
 
 % Load Brainstorm-compatible global MRI state when available.
@@ -338,6 +348,7 @@ if strcmp(nodeName,'Connectivity')
 end
 
 if strcmp(nodeName,'EEG_preprocessed')
+    uimenu(cm,'Text','Scalp microstate segmentation','MenuSelectedFcn',@(s,e)eeglink_scalp_microstates(node));
     uimenu(cm,'Text','Divide into epochs','MenuSelectedFcn',@(s,e)Segment_EEG(s,e,node));
     uimenu(cm,'Text','Plot in a new window','MenuSelectedFcn',@(s,e)Plot_new_window(s,e,node));
     uimenu(cm,'Text','Use this for noise covariance calculation','MenuSelectedFcn',@(s,e)NoiseCovariance_calculation(s,e,node));
@@ -349,6 +360,7 @@ if strcmp(nodeName,'EEG_preprocessed')
 end
 
 if strcmp(nodeName,'EEG')
+    uimenu(cm,'Text','Scalp microstate segmentation','MenuSelectedFcn',@(s,e)eeglink_scalp_microstates(node));
     uimenu(cm,'Text','Pre-process EEG','MenuSelectedFcn',@(s,e)PreProcess_EEG(s,e,node));
     uimenu(cm,'Text','Plot in a new window','MenuSelectedFcn',@(s,e)Plot_new_window(s,e,node));
     uimenu(cm,'Text','Divide into epochs','MenuSelectedFcn',@(s,e)Segment_EEG(s,e,node));
@@ -359,6 +371,7 @@ if strcmp(nodeName,'EEG')
 end
 
 if startsWith(nodeName,'Epoch_')
+    uimenu(cm,'Text','Scalp microstate segmentation','MenuSelectedFcn',@(s,e)eeglink_scalp_microstates(node));
     % If the epoch already comes from EEG_preprocessed, it is already clean.
     % Otherwise use the modern EEGLAB + ICLabel preprocessing form.
     try

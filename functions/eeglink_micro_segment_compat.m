@@ -1,5 +1,5 @@
 function EEG=eeglink_micro_segment_compat(EEG,algoVal,sortingFunction,Nstates,Nrepetitions,maxIterations,convThresh,polarity,determinism)
-%EEGLINK_MICRO_SEGMENT_COMPAT Compatibility wrapper for legacy MST1.0.
+%EEGLINK_MICRO_SEGMENT_COMPAT Wrapper for the Microstate EEGLAB toolbox (MST1.0).
 % Keeps the original scientific algorithms while working around path
 % collisions affecting ordinary K-means on newer MATLAB releases.
 if nargin<9, determinism=0; end

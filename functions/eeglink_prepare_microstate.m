@@ -1,5 +1,5 @@
 function [ok,msg,toolboxRoot]=eeglink_prepare_microstate(interactive)
-%EEGLINK_PREPARE_MICROSTATE Locate/activate the legacy Microstate EEGLAB toolbox.
+%EEGLINK_PREPARE_MICROSTATE Locate/activate the Microstate EEGLAB toolbox.
 % Pass 25.3 stores it persistently under EEGLINK/external when installed once.
 if nargin<1, interactive=true; end
 ok=false; msg=''; toolboxRoot='';
@@ -25,7 +25,7 @@ if local_ok(required)
     toolboxRoot=fileparts(which(required{1})); ok=true; return
 end
 
-% 3) Saved legacy location.
+% 3) Saved configured location.
 try
     if ispref('EEGLINK','MicrostateToolboxPath')
         p=getpref('EEGLINK','MicrostateToolboxPath');
@@ -37,7 +37,7 @@ try
 catch
 end
 
-msg=['Dynamic microstate analysis requires the legacy Microstate EEGLAB toolbox ' ...
+msg=['Dynamic microstate analysis requires the Microstate EEGLAB toolbox ' ...
      '(Poulsen et al.; pop_micro_selectdata.m and pop_micro_segment.m).'];
 if ~interactive, return; end
 

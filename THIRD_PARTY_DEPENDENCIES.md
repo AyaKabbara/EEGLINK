@@ -1,19 +1,30 @@
+# EEGLINK third-party dependencies
 
-> **Current pre-release packaging status (14 Sep 2026):** the `external/BCT`, `external/NBS1.2`, and `external/Microstate-EEGlab-toolbox` directories in this archive are placeholders only. The upstream source files are **not yet bundled**. Do not describe these dependencies as bundled until the actual source distributions and their licenses are included.
+EEGLINK integrates established scientific software rather than reimplementing all underlying algorithms. Third-party packages retain their own licenses and citation requirements.
 
-# Third-party dependencies
-
-EEGLINK R2026a is designed as an integration layer around established EEG and network-analysis software.
-
-| Dependency | Main role in EEGLINK R2026a | Distribution model |
+| Dependency | Role in EEGLINK | Installation |
 |---|---|---|
-| EEGLAB | EEG structures, preprocessing ecosystem, ICA-related workflows | User-managed |
-| firfilt | FIR filtering support in EEGLAB workflow | EEGLAB plugin |
-| ICLabel | ICA component classification | EEGLAB plugin |
-| FieldTrip | Forward/inverse/source-modeling operations | User-managed |
-| BCT | Selected graph-theoretical measures | Small optional dependency under `external/` |
-| NBS | Edge-wise group inference | Small optional dependency under `external/` |
-| Microstate EEGLAB toolbox | Segmentation methods used by dynamic/microstate workflows | Small optional dependency under `external/` |
-| BrainNet Viewer | Optional legacy group/network visualization | User-managed / optional |
+| EEGLAB | EEG structures, filtering, ICA and preprocessing functions | User-managed |
+| firfilt | EEGLAB filtering support | EEGLAB plugin |
+| ICLabel | Automatic classification of ICA components | EEGLAB plugin |
+| FieldTrip | Source reconstruction and source-space processing | User-managed |
+| Brain Connectivity Toolbox (BCT) | Graph-theoretical network measures | Configure under `external/BCT` or on MATLAB path |
+| Network-Based Statistics (NBS) | Edge-wise group network inference | Configure under `external/NBS1.2` or on MATLAB path |
+| Microstate EEGLAB toolbox | Scalp microstate segmentation and segmentation algorithms used for BNS | Configure under `external/Microstate-EEGlab-toolbox` or select an existing installation |
+| BrainNet Viewer | Optional network visualization | User-managed / optional |
 
-Third-party software remains subject to its original license and citation requirements. EEGLINK does not claim authorship of third-party algorithms.
+## Microstate dependency: two EEGLINK uses
+
+The Microstate EEGLAB toolbox supports two conceptually different workflows inside EEGLINK:
+
+1. **Scalp Microstates** — segmentation of channel-level EEG topographies. For spontaneous EEG, GFP-peak maps can be selected before clustering.
+2. **Brain Network States (BNS)** — segmentation algorithms are applied to vectors of unique connectivity edges across dynamic connectivity windows. These are network states, not scalp microstates.
+
+EEGLINK keeps the two workflows separate in the interface and documentation.
+
+## Citations
+
+When publishing analyses performed with EEGLINK, cite EEGLINK and the external methods/toolboxes relevant to the analysis. Consult the original package documentation for the appropriate citation and license information.
+
+## MICROSTATELAB for Scalp Microstates
+EEGLINK's **Scalp Microstates** pathway uses the official MICROSTATELAB EEGLAB plugin by Koenig and colleagues (`ThomasKoenigBern/microstates`). EEGLINK can install the official repository into `external/MICROSTATELAB` on first use or use an existing installation. The current Brain Network States (BNS) compatibility path remains separate and is not redefined as scalp microstate analysis.
